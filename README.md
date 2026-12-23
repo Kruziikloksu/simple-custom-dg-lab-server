@@ -1,14 +1,34 @@
 # simple-custom-dg-lab-server
 
-[下载 Windows x64 版 v2.0.0](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/tag/v2.0.0) · [更新与升级说明](RELEASE_NOTES.md) · [许可与安全](LICENSING.md)
+[下载 v2.0.0](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/tag/v2.0.0) · [更新与升级说明](RELEASE_NOTES.md) · [许可与安全](LICENSING.md)
 
-> 从 v0.0.5 升级请先备份 config.toml。新安装默认 TCP 24800，已有配置优先。客户端端口须与服务一致。直接下载 Windows EXE 即可使用，无需安装 Python。
+> 从 v0.0.5 升级请先备份 config.toml。新安装默认 TCP 24800，已有配置优先。客户端端口须与服务一致。各平台发布包均可独立运行，无需安装 Python。
 
 基于 FastAPI 和 Uvicorn 的第三方 DG-LAB 中转服务。一个进程同时服务 V3 和 V4。WebSocket 面向自定义控制端，HTTP 面向应用集成和自动化脚本。保留原有的通道编号与 HTTP 路径，允许旧客户端继续访问 WebSocket 根路径。
 
 ## 快速开始
 
-Windows 可直接运行 `simple-custom-dg-lab-server.exe`。源码方式需 Python 3.11+。
+| 系统 | x64 | ARM64 |
+| --- | --- | --- |
+| Windows | [EXE](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server.exe) | — |
+| Linux | [Intel / AMD](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-linux-x64.tar.gz) | [ARM64](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-linux-arm64.tar.gz) |
+| macOS | [Intel](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-macos-x64.tar.gz) | [Apple Silicon](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-macos-arm64.tar.gz) |
+
+[Windows 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS.txt) · [Linux 和 macOS 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS-unix.txt)
+
+Linux 包在 Ubuntu 22.04 上构建并测试，未测试 Alpine 等使用 musl 的系统。macOS 包在 macOS 15 上构建并测试，未使用 Apple Developer ID 签名，也未经过 Apple 公证，系统可能拦截首次启动。
+
+Windows 直接运行 `simple-custom-dg-lab-server.exe`。Linux 和 macOS 请解压到可写目录，在解压后的文件夹内打开终端，运行 `./simple-custom-dg-lab-server`。
+
+以 Linux x64 为例，在下载目录执行
+
+```sh
+tar -xzf simple-custom-dg-lab-server-v2.0.0-linux-x64.tar.gz
+cd simple-custom-dg-lab-server-v2.0.0-linux-x64
+./simple-custom-dg-lab-server
+```
+
+也可以用 Python 3.11+ 从源码启动。以下命令适用于 Windows PowerShell。
 
 ```shell
 python -m venv .venv
@@ -17,7 +37,9 @@ python -m venv .venv
 .venv/Scripts/python src/main.py
 ```
 
-Linux 使用 `.venv/bin/python`。默认监听 `0.0.0.0:24800`，配置在源码 src 或 EXE 同目录的 config.toml，缺失时自动创建。使用单个服务进程，绑定和设备状态仅在内存中保存。
+Linux 和 macOS 从源码启动时使用 `.venv/bin/python`。
+
+启动后访问 [波形工作台](http://127.0.0.1:24800/waves)。默认监听 `0.0.0.0:24800`。首次启动会在可执行文件旁创建 `config.toml`，源码方式则在 `src` 下创建。使用单个服务进程，绑定和设备状态仅在内存中保存。
 
 1. 手机与电脑连接同一可信局域网。在电脑打开 [V4 配对码](http://127.0.0.1:24800/dungeon_lab_temp_client_qr.png?protocol=v4) 或 [V3 配对码](http://127.0.0.1:24800/dungeon_lab_temp_client_qr.png?protocol=v3)，使用对应 App 的 Socket 控制扫码。
 2. 查看 [在线 App 和设备](http://127.0.0.1:24800/dungeon_lab_devices)。V4 扫码成功后还需要 App 报告已连接的设备。HTTP 控制只针对内置控制端下选中的输出设备，不会向其他连接广播。
@@ -82,9 +104,9 @@ V4 根据 [官方 SDK 的设备定义](https://github.com/dungeonlab-open/dglab-
 | 平台 | 默认路径 |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%/simple-custom-dg-lab-server/waves.json` |
-| Linux 等 | `$XDG_DATA_HOME/simple-custom-dg-lab-server/waves.json`，未设置时为 `~/.local/share/simple-custom-dg-lab-server/waves.json` |
+| Linux、macOS | `$XDG_DATA_HOME/simple-custom-dg-lab-server/waves.json`，未设置时为 `~/.local/share/simple-custom-dg-lab-server/waves.json` |
 
-运行 `simple-custom-dg-lab-server.exe --wave-path` 查看实际路径。升级时如需沿用旧数据，请先备份旧文件，再运行 `simple-custom-dg-lab-server.exe --import-waves "旧文件的完整路径"`。导入会验证内容并创建独立副本，不会改动原文件，也不会覆盖已有库。两个命令均不会启动网络服务。源码版可用 `python src/main.py` 加相同参数。
+运行 `simple-custom-dg-lab-server.exe --wave-path` 查看实际路径。升级时如需沿用旧数据，请先备份旧文件，再运行 `simple-custom-dg-lab-server.exe --import-waves "旧文件的完整路径"`。导入会验证内容并创建独立副本，不会改动原文件，也不会覆盖已有库。两个命令均不会启动网络服务。Linux 和 macOS 可用 `./simple-custom-dg-lab-server` 加相同参数，源码版用 `python src/main.py`。
 
 每个文件最多 128 个自定义或覆盖条目，总计不超过 4 MiB，每条最多 3000 帧。有编辑数据时会重新编译并核对 raw。
 
@@ -133,6 +155,8 @@ HTTP 通道 1、2 分别对应 A、B。V4 内部映射到 0、1。各波形请�
 - [Unity 示例](example/DungeonLabExample) 中 HTTP 走本机回环接口，WebSocket 示例演示 V3，pairingUrl 可交给二维码组件。V4 自定义控制端可参考 [SDK 联调测试](tests/sdk_smoke.py)。
 
 ## 配置与开发
+
+Linux 和 macOS 使用 [GitHub Actions 工作流](.github/workflows/unix-release.yml) 构建。在 Actions 中选择 **Build Linux and macOS release archives**，点击 **Run workflow**，填写已有的发布标签。工作流从该标签取服务源码，分别在四种原生环境中[打包](.github/scripts/package_unix.py)、解压并启动验证，通过测试后将压缩包保存为工作流附件。发布到 Release 需要单独上传。包内的 `BUILD.txt` 记录源码、构建脚本提交和依赖版本。
 
 [Misc] 保留 PORT、RUN_TEMP_CLIENT、HEARTBEAT_INTERVAL、LOG_TO_FILE。RUN_TEMP_CLIENT=false 时两套内置控制端一起关闭，外部连接不会被当作 HTTP 目标。旧 TEMP_CLIENT_HOST 已无需设置。SHOW_QR 控制终端 V4 配对码，V3_LEGACY_QR=true 适用于需要未编码旧地址的扫描器。自动选址优先选择 192.168.x.x，其次选择 10.x.x.x 和 172.16–31.x.x，避免直接使用 VPN 默认路由。多网卡时请核对手机可达地址，可用 DGLAB_PAIR_HOST 指定本机 IPv4，或设置优先级更高的 `PUBLIC_WS_URL = "ws://192.168.1.10:24800/v4"`，V3 自动使用同主机的 /v3。IDLE_TIMEOUT 与 RPC_TIMEOUT 均以秒计。V4 波形回执单独采用 PULSE_ACK_TIMEOUT（默认 8 秒）加上本次和同一通道排在前面尚未完成的波形总时长的 110%。替换和清除会重置对应通道的排队计时，不会重发波形。每个通道最多同时等待 128 个波形回执，满时追加请求会返回 429 和 `X-DGLAB-Error: queue_full`，仍可替换、清除和归零。配置改动后重启。
 

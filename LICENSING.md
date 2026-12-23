@@ -6,11 +6,11 @@ Copyright © 2025–2026 Kruziikloksu
 
 | 组件 | 来源、改动和许可 |
 | --- | --- |
-| 服务端与编辑器 | [v2.0.0 对应源码](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/tree/v2.0.0) 和 [构建脚本](build.ps1)，GPL-3.0-only |
+| 服务端与编辑器 | [v2.0.0 对应源码](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/tree/v2.0.0)、[Windows 构建脚本](build.ps1) 和 [Linux 与 macOS 打包脚本](.github/scripts/package_unix.py)，GPL-3.0-only |
 | 64 个 SDK 波形 | [dungeonlab-open/dglab-kit 1.0.8](https://www.npmjs.com/package/dglab-kit/v/1.0.8)，[GPL-3.0](src/editor/SDK-LICENSE.txt)。调整分组、排序和 ID，保留标签和原始波形帧。生成脚本见 tests/pulse_sdk.mjs 与 src/export_waves.py |
-| 运行时 | Windows 包使用 CPython、PyInstaller 及 requirements.txt 所列依赖。各自的许可证与版权声明见 Release 附带的许可文件 |
+| 运行时 | 各平台发布包使用 CPython、PyInstaller 及 requirements.txt 所列依赖。Windows 的许可声明见 Release 附件 LICENSES.txt，Linux 与 macOS 的声明见各压缩包内的 LICENSES.txt |
 
-下载同一标签的源码可重建 Windows EXE。依赖安装、打包和测试步骤见 [README](README.md)。使用官方 Python 和 TypeScript SDK 的联调脚本位于 tests/。服务独立实现 WebSocket 中转逻辑。
+下载同一标签的源码可重建 Windows EXE。Linux 与 macOS 使用同一标签的服务源码和[独立构建工作流](.github/workflows/unix-release.yml)，包内 BUILD.txt 列出对应的源码与打包脚本提交。依赖安装、打包和测试步骤见 [README](README.md)。使用官方 Python 和 TypeScript SDK 的联调脚本位于 tests/。服务独立实现 WebSocket 中转逻辑。
 
 ## 商用、署名与安全
 
