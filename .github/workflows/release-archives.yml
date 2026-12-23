@@ -1,5 +1,5 @@
-name: Build Linux and macOS release archives
-run-name: Build Unix archives for ${{ inputs.tag }}
+name: Build release archives
+run-name: Build release archives for ${{ inputs.tag }}
 
 on:
   workflow_dispatch:
@@ -19,6 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - runner: windows-2022
+            target: windows-x64
           - runner: ubuntu-22.04
             target: linux-x64
           - runner: ubuntu-22.04-arm
@@ -30,6 +32,9 @@ jobs:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Get packaging scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,21 +51,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
+      - name: Create isolated Python environment
+        run: |
+          python -m venv env
+          python -c "from pathlib import Path; import os; print(Path('env', 'Scripts' if os.name == 'nt' else 'bin').resolve())" >> "$GITHUB_PATH"
       - name: Build and smoke-test the extracted binary
         working-directory: source
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           TARGET: ${{ matrix.target }}
         run: |
-          python -m venv ../env
-          source ../env/bin/activate
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt 'pyinstaller>=6.15,<7'
-          python ../tools/.github/scripts/package_unix.py
+          python ../tools/.github/scripts/package_release.py
       - name: Run relay tests
         working-directory: source
         run: |
-          source ../env/bin/activate
           python -m pip install -r requirements-dev.txt
           python -m pytest -q
       - name: Save tested archive

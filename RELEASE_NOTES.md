@@ -6,15 +6,15 @@
 
 | 系统 | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [EXE](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server.exe) | — |
+| Windows | [Intel / AMD](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-windows-x64.tar.gz) | — |
 | Linux | [Intel / AMD](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-linux-x64.tar.gz) | [ARM64](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-linux-arm64.tar.gz) |
 | macOS | [Intel](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-macos-x64.tar.gz) | [Apple Silicon](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-macos-arm64.tar.gz) |
 
-[Windows 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS.txt) · [Linux 和 macOS 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS-unix.txt)
+[五个平台的 SHA-256 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS-v2.0.0.txt)
 
 Linux 包在 Ubuntu 22.04 上构建并测试，未测试 Alpine 等使用 musl 的系统。macOS 包在 macOS 15 上构建并测试，未使用 Apple Developer ID 签名，也未经过 Apple 公证，系统可能拦截首次启动。
 
-Windows 直接运行 `simple-custom-dg-lab-server.exe`。Linux 和 macOS 请解压到可写目录，在解压后的文件夹内打开终端，运行 `./simple-custom-dg-lab-server`。 启动后访问 [波形工作台](http://127.0.0.1:24800/waves)。首次启动会在程序旁创建 `config.toml`。
+所有平台均提供 `.tar.gz` 压缩包。解压到可写目录后，Windows 双击 `simple-custom-dg-lab-server.exe`，Linux 和 macOS 在解压后的文件夹内打开终端，运行 `./simple-custom-dg-lab-server`。 启动后访问 [波形工作台](http://127.0.0.1:24800/waves)。首次启动会在程序旁创建 `config.toml`。
 
 ## 版本变化
 

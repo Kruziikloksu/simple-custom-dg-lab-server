@@ -95,8 +95,8 @@ def main():
     tag = os.environ["RELEASE_TAG"]
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Expected a vX.Y.Z release tag")
-    system = {"Linux": "linux", "Darwin": "macos"}[platform.system()]
-    cpu = {"x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}[platform.machine()]
+    system = {"Linux": "linux", "Darwin": "macos", "Windows": "windows"}[platform.system()]
+    cpu = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}[platform.machine().lower()]
     target = f"{system}-{cpu}"
     if target != os.environ["TARGET"]:
         raise RuntimeError(f"Unexpected host architecture: {target}")
@@ -127,13 +127,20 @@ def main():
         ],
         check=True,
     )
+    package_binary(tag, target, commit)
+
+
+def package_binary(tag, target, commit, notices=None):
     base = f"{NAME}-{tag}-{target}"
     package = Path("build") / base
     package.mkdir(parents=True)
-    binary = package / NAME
-    shutil.copy2(Path("dist") / NAME, binary)
-    subprocess.run(["file", binary], check=True)
-    if system == "darwin":
+    windows = target.startswith("windows-")
+    filename = NAME + ".exe" if windows else NAME
+    binary = package / filename
+    shutil.copy2(Path("dist") / filename, binary)
+    if not windows:
+        subprocess.run(["file", binary], check=True)
+    if target.startswith("macos-"):
         subprocess.run(["codesign", "--verify", "--verbose", binary], check=True)
     for filename in (
         "README.md",
@@ -143,7 +150,10 @@ def main():
         "src/editor/SDK-LICENSE.txt",
     ):
         shutil.copy2(filename, package)
-    write_notices(package)
+    if notices is None:
+        write_notices(package)
+    else:
+        shutil.copy2(notices, package / "LICENSES.txt")
     (package / "BUILD.txt").write_text(
         f"{tag} {target}\nSource: https://github.com/Kruziikloksu/{NAME}/tree/{commit}\n"
         f"Build: https://github.com/Kruziikloksu/{NAME}/tree/{os.environ['GITHUB_SHA']}/.github\n"
@@ -151,8 +161,9 @@ def main():
         + subprocess.check_output([sys.executable, "-m", "pip", "freeze"], text=True),
         encoding="utf-8",
     )
+    launch = f"双击 {binary.name} 或在 PowerShell 运行 .\\{binary.name}" if windows else f"运行 ./{NAME}"
     (package / "START.txt").write_text(
-        f"{base}\n\n在终端中进入解压后的目录，运行 ./{NAME}\n"
+        f"{base}\n\n进入解压后的目录，{launch}。\n"
         "启动后访问 http://127.0.0.1:24800/waves 。按 Ctrl+C 退出。\n"
         "配置文件 config.toml 首次运行时在可执行文件旁创建。请使用可写目录。\n"
         "默认监听 0.0.0.0:24800，请仅在可信网络使用。请先阅读 LICENSING.md。\n",
@@ -165,7 +176,7 @@ def main():
         work = Path(tmp).resolve()
         with tarfile.open(archive) as tar:
             tar.extractall(work, filter="data")
-        smoke_test(work / base / NAME, work)
+        smoke_test(work / base / binary.name, work)
     print(hashlib.sha256(archive.read_bytes()).hexdigest(), archive.name)
 
 

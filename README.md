@@ -10,15 +10,15 @@
 
 | 系统 | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [EXE](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server.exe) | — |
+| Windows | [Intel / AMD](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-windows-x64.tar.gz) | — |
 | Linux | [Intel / AMD](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-linux-x64.tar.gz) | [ARM64](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-linux-arm64.tar.gz) |
 | macOS | [Intel](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-macos-x64.tar.gz) | [Apple Silicon](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/simple-custom-dg-lab-server-v2.0.0-macos-arm64.tar.gz) |
 
-[Windows 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS.txt) · [Linux 和 macOS 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS-unix.txt)
+[五个平台的 SHA-256 校验值](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/download/v2.0.0/SHA256SUMS-v2.0.0.txt)
 
 Linux 包在 Ubuntu 22.04 上构建并测试，未测试 Alpine 等使用 musl 的系统。macOS 包在 macOS 15 上构建并测试，未使用 Apple Developer ID 签名，也未经过 Apple 公证，系统可能拦截首次启动。
 
-Windows 直接运行 `simple-custom-dg-lab-server.exe`。Linux 和 macOS 请解压到可写目录，在解压后的文件夹内打开终端，运行 `./simple-custom-dg-lab-server`。
+所有平台均提供 `.tar.gz` 压缩包。解压到可写目录后，Windows 双击 `simple-custom-dg-lab-server.exe`，Linux 和 macOS 在解压后的文件夹内打开终端，运行 `./simple-custom-dg-lab-server`。
 
 以 Linux x64 为例，在下载目录执行
 
@@ -156,7 +156,7 @@ HTTP 通道 1、2 分别对应 A、B。V4 内部映射到 0、1。各波形请�
 
 ## 配置与开发
 
-Linux 和 macOS 使用 [GitHub Actions 工作流](.github/workflows/unix-release.yml) 构建。在 Actions 中选择 **Build Linux and macOS release archives**，点击 **Run workflow**，填写已有的发布标签。工作流从该标签取服务源码，分别在四种原生环境中[打包](.github/scripts/package_unix.py)、解压并启动验证，通过测试后将压缩包保存为工作流附件。发布到 Release 需要单独上传。包内的 `BUILD.txt` 记录源码、构建脚本提交和依赖版本。
+三个系统共用 [GitHub Actions 工作流](.github/workflows/release-archives.yml) 构建。在 Actions 中选择 **Build release archives**，点击 **Run workflow**，填写已有的发布标签。工作流从该标签取服务源码，分别在五种原生环境中[打包](.github/scripts/package_release.py)、解压并启动验证，通过测试后将压缩包保存为工作流附件。发布到 Release 需要单独上传。包内的 `BUILD.txt` 记录源码、构建脚本提交和依赖版本。
 
 [Misc] 保留 PORT、RUN_TEMP_CLIENT、HEARTBEAT_INTERVAL、LOG_TO_FILE。RUN_TEMP_CLIENT=false 时两套内置控制端一起关闭，外部连接不会被当作 HTTP 目标。旧 TEMP_CLIENT_HOST 已无需设置。SHOW_QR 控制终端 V4 配对码，V3_LEGACY_QR=true 适用于需要未编码旧地址的扫描器。自动选址优先选择 192.168.x.x，其次选择 10.x.x.x 和 172.16–31.x.x，避免直接使用 VPN 默认路由。多网卡时请核对手机可达地址，可用 DGLAB_PAIR_HOST 指定本机 IPv4，或设置优先级更高的 `PUBLIC_WS_URL = "ws://192.168.1.10:24800/v4"`，V3 自动使用同主机的 /v3。IDLE_TIMEOUT 与 RPC_TIMEOUT 均以秒计。V4 波形回执单独采用 PULSE_ACK_TIMEOUT（默认 8 秒）加上本次和同一通道排在前面尚未完成的波形总时长的 110%。替换和清除会重置对应通道的排队计时，不会重发波形。每个通道最多同时等待 128 个波形回执，满时追加请求会返回 429 和 `X-DGLAB-Error: queue_full`，仍可替换、清除和归零。配置改动后重启。
 
