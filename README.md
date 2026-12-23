@@ -1,10 +1,10 @@
 # simple-custom-dg-lab-server
 
-[下载 Windows x64 版 v2.0.0](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/tag/v2.0.0) · [更新与升级说明](RELEASE_NOTES.md) · [许可与安全](LICENSING.md) · [Stick Fight 插件](https://git.monblog.top/Stick_Mods/stick.plugins.dglab)
+[下载 Windows x64 版 v2.0.0](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/tag/v2.0.0) · [更新与升级说明](RELEASE_NOTES.md) · [许可与安全](LICENSING.md)
 
 > 从 v0.0.5 升级请先备份 config.toml。新安装默认 TCP 24800，已有配置优先。客户端端口须与服务一致。直接下载 Windows EXE 即可使用，无需安装 Python。
 
-基于 FastAPI 和 Uvicorn 的第三方 DG-LAB 中转服务。一个进程同时服务 V3 和 V4。WebSocket 面向自定义控制端，HTTP 面向游戏、Mod 和脚本。保留原有的通道编号与 HTTP 路径，允许旧客户端继续访问 WebSocket 根路径。
+基于 FastAPI 和 Uvicorn 的第三方 DG-LAB 中转服务。一个进程同时服务 V3 和 V4。WebSocket 面向自定义控制端，HTTP 面向应用集成和自动化脚本。保留原有的通道编号与 HTTP 路径，允许旧客户端继续访问 WebSocket 根路径。
 
 ## 快速开始
 
@@ -31,10 +31,10 @@ V4 根据 [官方 SDK 的设备定义](https://github.com/dungeonlab-open/dglab-
 
 | 设备 | V4 类型 | 输出 | 官方库 ID |
 | --- | --- | --- | --- |
-| 郊狼 | COYOTE_020、COYOTE_030 | A、B | preset-0 到 preset-23 |
-| 负鼠 | OVC_1 | A、B，跳过明确上报未接入配件的通道 | ovc-0 到 ovc-19 |
-| 豹走棒 | PANTHER_1 | 仅 A，相对强度以 10 为步长 | panther-0 到 panther-19 |
-| 灵猫 | BMTR_1 | 只读传感器，可读取压力和原始状态，不计入输出设备 | 无 |
+| 郊狼 · Coyote | COYOTE_020、COYOTE_030 | A、B | preset-0 到 preset-23 |
+| 负鼠 · Opossum | OVC_1 | A、B，跳过明确上报未接入配件的通道 | ovc-0 到 ovc-19 |
+| 豹走棒 · Leoprage Wand | PANTHER_1 | 仅 A，相对强度以 10 为步长 | panther-0 到 panther-19 |
+| 灵猫 · Civet | BMTR_1 | 只读传感器，可读取压力和原始状态，不计入输出设备 | 无 |
 
 `GET /dungeon_lab_temp_client_info` 增加 deviceType、channelMask、mutedMask 和可选的 sensorPressure。channelMask 以位表示可用物理通道，1 是 A、2 是 B、3 是双通道。mutedMask 同样按位标记 App 静音的通道。只向 channelMask 中未静音的通道发送波形。对静音通道发送波形或调高强度会收到 HTTP 409 和响应头 `X-DGLAB-Error: channel_muted`，仍可清除任务和归零。只读压力取所选 App 的首个在线灵猫，多台传感器请用 `GET /dungeon_lab_devices` 查询完整列表。App 未上报上限时禁止向上调节强度，请在 App 内设置。
 
@@ -42,14 +42,51 @@ V4 根据 [官方 SDK 的设备定义](https://github.com/dungeonlab-open/dglab-
 
 启动服务后在本机浏览器打开 [波形工作台](http://127.0.0.1:24800/waves)，无需连接设备。使用 HTTP 令牌时，在本机地址后加 `#` 和经过 URL 编码的令牌，避免分享含令牌的网址。工作台只做编辑和预览，保存不会向设备发指令。
 
-1. 选择 64 个官方波形或 12 个游戏原版波形之一。可直接修改、恢复原版、创建副本，或导入官方 SDK 波形、旧版 `Dungeonlab+pulse:` 文本、工作台 JSON、十六进制帧数组。
+1. 默认提供 64 个官方设备波形。可直接修改、恢复原版、创建副本，或导入官方 SDK 波形、旧版 `Dungeonlab+pulse:` 文本、工作台 JSON、十六进制帧数组。
 2. 拖动设置强度，右键释放锚点，未锁定点自动插值。可按编号选点、修改频率、调整 1–3 个小节和末尾休息。下方绿线显示强度，橙线显示频率趋势。播放按钮只移动预览时间线。
-3. 先选 A+B、仅 A 或仅 B，再选择 Stick Fight 事件，点击 **保存并应用** 或 Ctrl+S。服务下一次按 ID 调用时重新读取波形。Mod 在本机读取相同文件。新建波形如未绑定事件，仍可通过服务调用。默认导出官方 SDK 波形。切换到工作台项目可额外保留锚点和小节，也可以只导出十六进制帧数组。
+3. 点击 **保存并应用** 或 Ctrl+S。服务在下次按 ID 调用时读取新内容。默认导出 SDK 波形，选择工作台项目格式可以额外保留锚点和小节，也可以只导出十六进制帧数组。
 4. 复制调用参数后，向 `POST /dungeon_lab_saved_pulse_message?bindingId=<当前绑定>` 提交 JSON。实际发送前核对设备和通道。旧的原始帧和预设字符串接口继续按请求内容解析，只有按 ID 调用才使用对应的本地覆盖版本。
 
 按[官方波形说明](https://www.dungeon-lab.cn/instructions-cn.html)，小节向上取整到完整脉冲元。支持固定、整节变化、元内变化、元间变化，也可按点编辑。普通点为 100 ms。导入的[郊狼帧](https://github.com/dungeonlab-open/dglab-bluetooth-protocol/blob/main/coyote/v3/README_CN.md)保留四组 25 ms 采样，前四字节编码频率，后四字节是 0–100 强度。频率参数并非 Hz，按设备区间量化。休息向下取整到 25 ms，末帧空位用零强度填充。高低频平衡由 App 管理。
 
-工作台的共享文件默认为 Windows 下的 `%LOCALAPPDATA%/StickFightDG/waves.json`，其他平台使用 XDG 数据目录或 `~/.local/share/StickFightDG/waves.json`。可用 `DGLAB_WAVE_FILE` 指定完整路径。每个文件最多 128 个自定义或覆盖条目，总计不超过 4 MiB，每条最多 3000 帧。有编辑数据时会重新编译并核对 raw。
+### 可选的工作台扩展
+
+工作台默认只加载设备预设和用户保存的波形。接入其他应用时，可以在 `waves.json` 同一目录放置 `wave-projects.json`，也可以通过 `DGLAB_WAVE_PROJECTS` 指定独立的 JSON 配置文件。仅加载数据，不执行扩展脚本。调整项目配置后重启服务，修改用户波形仍然即时生效。
+
+```json
+{
+  "version": 1,
+  "projects": [{
+    "id": "studio",
+    "name": "工作室",
+    "events": {"Intro": "开始", "Outro": "结束"},
+    "items": {
+      "studio-quiet": {
+        "label": {"cn": "静默", "en": "Silence"},
+        "raw": ["0A0A0A0A00000000"]
+      }
+    }
+  }]
+}
+```
+
+- 每个项目需要唯一的 `id` 和显示名称 `name`。ID 使用小写字母开头，后接小写字母、数字或下划线，最多 32 位。`preset`、`ovc`、`panther`、`user` 为保留 ID。可参考[多项目配置](example/wave-projects.json)。
+- `items` 为可选的模板字典，键以项目 ID 加短横线开头。模板使用 SDK 波形格式，可用同名的 `sources` 项附加编辑参数。保存修改只写入用户库，恢复默认值会移除本地覆盖。
+- `events` 为可选的事件键到显示名的映射。键必须跨项目唯一，建议带应用前缀。工作台只在有事件时显示项目与通道选择器。使用 A、B 或 A+B 分配后保存，接入方从 `GET /api/waves` 的 `library.bindings` 读取，例如 `{"Intro.A":"studio-quiet","Intro.B":"preset-0"}`。无通道后缀的旧键作为两路默认值。服务不会因写入绑定自动发送指令。
+- `GET /api/waves` 的 `projects` 列出项目元数据，模板已经合并到 `base` 和 `sources`。每份配置最多 4 MiB、32 个项目、256 个事件。若数据文件引用扩展模板或事件，请同时加载对应配置。切换项目集时建议通过 `DGLAB_WAVE_FILE` 分开保存各库。
+
+### 波形库位置与升级
+
+独立服务使用自己的数据目录，首次保存时自动创建。启动前可设置 `DGLAB_WAVE_FILE` 指定另一个文件。仅当需要与其他程序共享时，才为双方指定同一个绝对路径。
+
+| 平台 | 默认路径 |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%/simple-custom-dg-lab-server/waves.json` |
+| Linux 等 | `$XDG_DATA_HOME/simple-custom-dg-lab-server/waves.json`，未设置时为 `~/.local/share/simple-custom-dg-lab-server/waves.json` |
+
+运行 `simple-custom-dg-lab-server.exe --wave-path` 查看实际路径。升级时如需沿用旧数据，请先备份旧文件，再运行 `simple-custom-dg-lab-server.exe --import-waves "旧文件的完整路径"`。导入会验证内容并创建独立副本，不会改动原文件，也不会覆盖已有库。两个命令均不会启动网络服务。源码版可用 `python src/main.py` 加相同参数。
+
+每个文件最多 128 个自定义或覆盖条目，总计不超过 4 MiB，每条最多 3000 帧。有编辑数据时会重新编译并核对 raw。
 
 波形使用[官方 dglab-kit 的 Pulse 结构](https://github.com/dungeonlab-open/dglab-kit/blob/main/README_CN.md)。读取 `GET /api/waves/preset-0` 可取得单个 SDK 对象，也可把该格式直接提交给 `POST /dungeon_lab_pulse_message?channel=1&bindingId=<当前绑定>`。下面是一帧零强度的示例。
 
@@ -57,7 +94,7 @@ V4 根据 [官方 SDK 的设备定义](https://github.com/dungeonlab-open/dglab-
 {"label":{"cn":"静默","en":"Silence"},"raw":["0A0A0A0A00000000"]}
 ```
 
-`GET /api/waves` 返回内置条目 base、编辑参数 sources 和本地 library。library.items 的每个值都是独立的 SDK 波形，library.sources 按相同 ID 记录可选编辑参数。纯 SDK 条目不需要 sources，工作台按 25 ms 逐点还原。写入时必须把完整的 library 对象作为 JSON 传给 `PUT /api/waves`，带上 `X-Wave-Edit: 1` 和读取时的 revision。事件绑定例如 `{"Shoot.A":"preset-17","Shoot.B":"preset-0"}`。旧的 `Shoot` 键同时适用于未单独绑定的 A/B。发生版本冲突会返回 409，先导出当前修改再刷新页面。文件写入使用临时文件和原子替换。若进程在保存中崩溃并遗留 waves.json.lock，确认所有写入者已退出、备份文件后再移除该锁。
+`GET /api/waves` 返回内置条目 base、编辑参数 sources 和本地 library。library.items 的每个值都是独立的 SDK 波形，library.sources 按相同 ID 记录可选编辑参数。纯 SDK 条目不需要 sources，工作台按 25 ms 逐点还原。写入时必须把完整的 library 对象作为 JSON 传给 `PUT /api/waves`，带上 `X-Wave-Edit: 1` 和读取时的 revision。发生版本冲突会返回 409，先导出当前修改再刷新页面。文件写入使用临时文件和原子替换。若进程在保存中崩溃并遗留 waves.json.lock，确认所有写入者已退出、备份文件后再移除该锁。
 
 ## 使用 HTTP
 
@@ -110,7 +147,7 @@ py -3.13 -m venv .venv/sdk
 .venv/sdk/Scripts/python tests/sdk_smoke.py
 ```
 
-修改内置预设或游戏模板后，执行 `.venv/Scripts/python src/export_waves.py` 更新 defaults.json。浏览器测试需要本机 Edge，安装 `npm install --prefix .venv/editor playwright-core` 后在 PowerShell 设置 `$env:NODE_PATH="$PWD/.venv/editor/node_modules"`，运行 `node tests/editor.cjs` 验证 Windows EXE 的编辑、保存、重载和导入。
+修改内置预设后，执行 `.venv/Scripts/python src/export_waves.py` 更新 defaults.json。浏览器测试需要本机 Edge，安装 `npm install --prefix .venv/editor playwright-core` 后在 PowerShell 设置 `$env:NODE_PATH="$PWD/.venv/editor/node_modules"`，运行 `node tests/editor.cjs` 验证 Windows EXE 的编辑、保存、重载和导入。
 
 ## 兼容范围
 

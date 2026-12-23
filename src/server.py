@@ -298,7 +298,7 @@ def create_app(settings: Settings):
 
     @app.post("/dungeon_lab_stop")
     async def stop(target=selected):
-        # Revoke previously issued Mod bindings before taking any I/O awaits.
+        # Revoke previously issued bindings before taking any I/O awaits.
         async with target[0].v3_lock:
             return await stop_locked(target)
 

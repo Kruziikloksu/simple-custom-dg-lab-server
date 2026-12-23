@@ -2,7 +2,7 @@ const { chromium } = require("playwright-core"),
   cp = require("child_process"),
   fs = require("fs"),
   assert = require("assert");
-(async () => {
+async function run(extended) {
   const dir = fs.mkdtempSync(require("os").tmpdir() + "/dglab-editor");
   fs.writeFileSync(dir + "/config.toml", '[Misc]\nHOST="127.0.0.1"\nPORT=35483\nSHOW_QR=false\n');
   const child = cp.spawn("dist/simple-custom-dg-lab-server.exe", ["--managed"], {
@@ -11,6 +11,7 @@ const { chromium } = require("playwright-core"),
       ...process.env,
       DGLAB_CONFIG: dir + "/config.toml",
       DGLAB_WAVE_FILE: dir + "/waves.json",
+      DGLAB_WAVE_PROJECTS: extended ? require("path").resolve("example/wave-projects.json") : "",
       DGLAB_HTTP_TOKEN: "testing",
     },
     stdio: ["pipe", "inherit", "inherit"],
@@ -32,6 +33,23 @@ const { chromium } = require("playwright-core"),
       }
     }
     await p.waitForSelector("#library button");
+    assert.equal(await p.locator("#library button").count(),extended ? 65 : 64);
+    assert.equal(await p.isVisible("#projectPanel"),extended);
+    if (extended) {
+      await p.selectOption("#project","timer");
+      assert.equal(await p.locator("#routes button").textContent(),"计时提示");
+      await p.selectOption("#project","studio");
+    }
+    for (const [label, count] of [
+      ["郊狼 · Coyote", 24],
+      ["负鼠 · Opossum", 20],
+      ["豹走棒 · Leoprage Wand", 20],
+    ]) {
+      await p.fill("#search", label.split(" · ")[1]);
+      assert.equal(await p.locator("#library button").count(), count);
+      assert.equal(await p.locator("#library h4").textContent(), label + "  " + count);
+    }
+    await p.fill("#search", "");
     assert(
       await p.evaluate(() =>
         Object.values(base).every((w) => JSON.stringify(compile(w).frames) === JSON.stringify(w.frames)),
@@ -62,9 +80,11 @@ const { chromium } = require("playwright-core"),
     await p.selectOption("#mode", "3");
     await p.fill("#end", "200");
     await p.press("#end", "Tab");
-    assert.equal(await p.locator("#library button").count(), 77);
-    await p.selectOption("#routeChannel", "B");
-    await p.click("#routes button");
+    assert.equal(await p.locator("#library button").count(), extended ? 66 : 65);
+    if (extended) {
+      await p.selectOption("#routeChannel", "B");
+      await p.click("#routes button");
+    }
     const q = await p.locator("#plot").boundingBox();
     await p.mouse.move(q.x + q.width / 2, q.y + 90);
     await p.mouse.down();
@@ -74,7 +94,8 @@ const { chromium } = require("playwright-core"),
     await p.waitForFunction(() => !saving && !dirty);
     assert(fs.existsSync(dir + "/waves.json"));
     const bindings = JSON.parse(fs.readFileSync(dir + "/waves.json", "utf8")).bindings;
-    assert(bindings["Damage.B"] && !bindings["Damage.A"]);
+    if (extended) assert(bindings["Intro.B"] && !bindings["Intro.A"]);
+    else assert.deepStrictEqual(bindings, {});
     await p.reload();
     await p.waitForSelector("#library button");
     assert.equal(await p.inputValue("#name"), "海风");
@@ -108,15 +129,15 @@ const { chromium } = require("playwright-core"),
     await p.click("#appendSection");
     await p.click("#save");
     await p.waitForFunction(() => !saving && !dirty);
-    await p.click('#library button[title="射击"]');
+    await p.click('#library button[title="呼吸"]');
     await p.click("#ramp");
     await p.click("#save");
     await p.waitForFunction(() => !saving && !dirty);
     p.on("dialog", (d) => d.accept());
     await p.click("#restore");
-    await p.waitForFunction(() => !saving && !lib.items["game-Shoot"]);
+    await p.waitForFunction(() => !saving && !lib.items["preset-0"]);
     assert.deepEqual(errors, []);
-    console.log("browser roundtrip OK");
+    console.log(extended ? "project roundtrip OK" : "standalone roundtrip OK");
   } finally {
     child.stdin.end();
     if (b) await b.close();
@@ -125,7 +146,8 @@ const { chromium } = require("playwright-core"),
       if (fs.existsSync(dir + "/" + file)) fs.unlinkSync(dir + "/" + file);
     fs.rmdirSync(dir);
   }
-})().catch((e) => {
+}
+run(false).then(() => run(true)).catch((e) => {
   console.error(e);
   process.exitCode = 1;
 });

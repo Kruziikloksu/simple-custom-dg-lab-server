@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "id": "studio",
+      "name": "工作室",
+      "events": {"Intro": "开始", "Outro": "结束"},
+      "items": {
+        "studio-quiet": {
+          "label": {"cn": "静默", "en": "Silence"},
+          "raw": ["0A0A0A0A00000000"]
+        }
+      }
+    },
+    {
+      "id": "timer",
+      "name": "计时器",
+      "events": {"TimerTick": "计时提示"}
+    }
+  ]
+}

@@ -14,9 +14,9 @@ Copyright © 2025–2026 Kruziikloksu
 
 ## 商用、署名与安全
 
-两个项目均由 Kruziikloksu 独立维护。设备名称只用于说明兼容性。DG-LAB 没有开发、运营、认证或推荐本项目，也未授予使用其商标、Logo 或其他品牌素材的权利。
+本项目由 Kruziikloksu 独立维护。设备名称只用于说明兼容性。DG-LAB 没有开发、运营、认证或推荐本项目，也未授予使用其商标、Logo 或其他品牌素材的权利。
 
-根据 [DG-LAB 开放协议与开源项目商用及安全说明](https://github.com/dungeonlab-open/.github/blob/main/DG-LAB_LICENSE_CN.md)，在遵守适用法律和各项许可证的前提下，可以用于免费或收费产品及服务。使用该说明覆盖的公开资料与代码，无需另向 DG-LAB 申请商用许可、支付授权费或分成。再分发时请保留适用的署名、许可证及修改声明，按相应许可证提供完整对应源码与构建方法。第三方素材和游戏本体仍受各自条款约束。
+根据 [DG-LAB 开放协议与开源项目商用及安全说明](https://github.com/dungeonlab-open/.github/blob/main/DG-LAB_LICENSE_CN.md)，在遵守适用法律和各项许可证的前提下，可以用于免费或收费产品及服务。使用该说明覆盖的公开资料与代码，无需另向 DG-LAB 申请商用许可、支付授权费或分成。再分发时请保留适用的署名、许可证及修改声明，按相应许可证提供完整对应源码与构建方法。第三方素材和依赖库仍受各自条款约束。
 
 协议参考自 [DG-LAB 蓝牙协议文档](https://github.com/dungeonlab-open/dglab-bluetooth-protocol)，作者为 DG-LAB / dungeonlab-open，许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本项目以自己的代码和说明实现通道映射、波形编辑和格式转换。SDK 和官方 WebSocket 服务端另按 GPL-3.0 分发。
 

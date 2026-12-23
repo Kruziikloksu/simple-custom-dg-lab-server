@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
@@ -9,6 +10,7 @@ from config import Settings
 from presets import preset_wave_data_dict
 from pulse import frames, preset_frames
 from server import create_app
+from wave_library import WaveStore, wave_file
 
 INFO = "/dungeon_lab_temp_client_info"
 LEVEL = "/dungeon_lab_temp_strength_info"
@@ -31,6 +33,7 @@ def client(**options):
 
 @pytest.fixture
 def http(monkeypatch, tmp_path):
+    monkeypatch.delenv("DGLAB_WAVE_PROJECTS", raising=False)
     monkeypatch.setenv("DGLAB_WAVE_FILE", str(tmp_path / "waves.json"))
     monkeypatch.delenv("DGLAB_HTTP_TOKEN", raising=False)
     with client(RPC_TIMEOUT=0.3) as c:
@@ -318,6 +321,7 @@ EDIT = {"X-Wave-Edit": "1"}
 
 
 def test_wave_editor_access(monkeypatch, tmp_path):
+    monkeypatch.delenv("DGLAB_WAVE_PROJECTS", raising=False)
     monkeypatch.setenv("DGLAB_WAVE_FILE", str(tmp_path / "waves.json"))
     monkeypatch.setenv("DGLAB_HTTP_TOKEN", "test")
     with client() as c:
@@ -351,15 +355,17 @@ def test_wave_defaults(http):
     )
     page = http.get(WAVES).json()
     lib = page["library"]
-    assert len(page["base"]) == 76
+    assert len(page["base"]) == 64 and page["projects"] == []
     assert http.put(WAVES, json=lib).status_code == 403
     lib["items"] = page["base"]
     lib["sources"] = page["sources"]
-    lib["bindings"] = {"Damage": "game-Death"}
+    lib["bindings"] = {"Unknown": "preset-0"}
+    assert http.put(WAVES, json=lib, headers=EDIT).status_code == 422
+    lib["bindings"].clear()
     assert http.put(WAVES, json=lib, headers=EDIT).is_success
     assert http.put(WAVES, json=lib, headers=EDIT).status_code == 409
     lib = http.get(WAVES).json()["library"]
-    lib["bindings"]["Damage"] = "user-123"
+    lib["bindings"]["Unknown"] = "user-123"
     assert http.put(WAVES, json=lib, headers=EDIT).status_code == 422
     lib["bindings"].clear()
     lib["items"]["preset-0"]["raw"][1] = FRAME
@@ -373,10 +379,13 @@ def test_saved_wave_live(http, tmp_path):
         page = http.get(WAVES).json()
         lib = page["library"]
         send = "/dungeon_lab_saved_pulse_message"
-        cmd = {"id": "game-Shoot", "scale": 50}
+        cmd = {"id": "user-ab", "scale": 50}
+        lib["items"]["user-ab"] = {"label": {"cn": "样例", "en": "Sample"}, "raw": ["0F0F0F0F64646464"]}
+        assert http.put(WAVES, json=lib, headers=EDIT).is_success
+        lib = http.get(WAVES).json()["library"]
         assert http.post(send, json=cmd).is_success
         assert ws.receive_json()["data"]["data"]["v"] == ["0F0F0F0F32323232"]
-        lib["items"]["game-Shoot"] = page["base"]["game-Jump"]
+        lib["items"]["user-ab"]["raw"] = ["0C0C0C0C525C6458"]
         assert http.put(WAVES, json=lib, headers=EDIT).is_success
         assert http.post(send, json=cmd).is_success
         assert ws.receive_json()["data"]["data"]["v"] == ["0C0C0C0C292E322C"]
@@ -449,12 +458,49 @@ def test_other_v4_devices(http):
             assert ws.receive_json()["data"]["data"]["c"] == 0
 
 
-def test_channel_bindings(http):
-    lib = http.get(WAVES).json()["library"]
-    lib["bindings"] = {"Jump.A": "preset-23", "Jump.B": "ovc-19", "Shoot": "panther-19"}
-    assert http.put(WAVES, json=lib, headers=EDIT).is_success
-    lib["bindings"]["Jump.C"] = "preset-0"
-    assert http.put(WAVES, json=lib, headers=EDIT).status_code == 422
+def test_channel_bindings(tmp_path, monkeypatch):
+    monkeypatch.setenv("DGLAB_WAVE_FILE", str(tmp_path / "waves.json"))
+    monkeypatch.setenv(
+        "DGLAB_WAVE_PROJECTS", str(Path(__file__).parents[1] / "example/wave-projects.json")
+    )
+    monkeypatch.delenv("DGLAB_HTTP_TOKEN", raising=False)
+    with client() as http:
+        page = http.get(WAVES).json()
+        assert [p["id"] for p in page["projects"]] == ["studio", "timer"]
+        assert len(page["base"]) == 65 and page["base"]["studio-quiet"]["raw"] == [FRAME]
+        lib = page["library"]
+        lib["bindings"] = {"Intro.A": "preset-23", "Intro.B": "ovc-19", "TimerTick": "studio-quiet"}
+        assert http.put(WAVES, json=lib, headers=EDIT).is_success
+        lib["bindings"]["Intro.C"] = "preset-0"
+        assert http.put(WAVES, json=lib, headers=EDIT).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        {"id": "user"},
+        {"id": "preset"},
+        {"id": "studio"},
+        {"id": "timer", "events": {"Intro": "duplicate"}},
+        {
+            "id": "timer",
+            "items": {"other-test": {"label": {"cn": "样例", "en": "Sample"}, "raw": [FRAME]}},
+        },
+    ],
+)
+def test_invalid_projects(second):
+    from wave_library import ProjectConfig
+
+    with pytest.raises(ValueError):
+        ProjectConfig.model_validate(
+            {
+                "version": 1,
+                "projects": [
+                    {"id": "studio", "name": "Studio", "events": {"Intro": "Start"}},
+                    {"name": "Timer", **second},
+                ],
+            }
+        )
 
 
 def test_pairing_lan_address(monkeypatch):
@@ -468,3 +514,36 @@ def test_pairing_lan_address(monkeypatch):
     assert Settings(PORT=4503).ws_url() == "ws://10.0.0.3:4503/v4"
     assert Settings(PUBLIC_WS_URL="wss://example.org/v4").ws_url() == "wss://example.org/v4"
     assert Settings(HOST="127.0.0.1").ws_url() == "ws://127.0.0.1:24800/v4"
+
+
+def test_standalone_library_location(tmp_path, monkeypatch):
+    monkeypatch.delenv("DGLAB_WAVE_FILE", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    assert wave_file() == tmp_path / "simple-custom-dg-lab-server/waves.json"
+    assert not wave_file().parent.exists()
+    custom = tmp_path / "custom.json"
+    monkeypatch.setenv("DGLAB_WAVE_FILE", str(custom))
+    assert WaveStore().path == custom
+
+
+def test_wave_import(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+
+    dest = tmp_path / "new/waves.json"
+    monkeypatch.setenv("DGLAB_WAVE_FILE", str(dest))
+    store = WaveStore()
+    original = tmp_path / "old.json"
+    original.write_text("{", encoding="utf-8")
+    with pytest.raises(HTTPException):
+        store.import_file(original)
+    assert not dest.exists()
+    data = '{"items":{"user-aaa":{"label":{"cn":"静默","en":"Quiet"},"raw":["0A0A0A0A00000000"]}},"revision":"old"}'
+    original.write_text(data, encoding="utf-8")
+    store.import_file(original)
+    assert store.read().items["user-aaa"].raw == [FRAME]
+    assert store.read().revision != "old"
+    snapshot = dest.read_bytes()
+    with pytest.raises(HTTPException):
+        store.import_file(original)
+    assert dest.read_bytes() == snapshot and original.read_text(encoding="utf-8") == data

@@ -1,4 +1,4 @@
-"""Portable user waveform library shared with the Mod."""
+"""Portable waveform library for the standalone service and explicit integrations."""
 
 import asyncio
 import os
@@ -15,12 +15,11 @@ from models import Pulse
 from pulse import compile_sections, frames
 
 EDITOR = Path(__file__).parent / "editor"
-EVENTS = {"Damage", "Death", "Melee", "Shoot", "Jump", "Blocked", "Parried", "Throw", "Pickup", "Kill"}
 MAX_FILE = 4 * 1024 * 1024
 Period = Annotated[int, Field(ge=10, le=1000)]
-Key = Annotated[
-    str, Field(pattern=r"^((?:preset|ovc|panther)-[0-9]+|game-[A-Za-z0-9]+|user-[a-f0-9-]{1,48})$")
-]
+Key = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}-[A-Za-z0-9_-]{1,48}$")]
+EventKey = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,47}$")]
+Title = Annotated[str, Field(min_length=1, max_length=60)]
 
 
 class Strict(BaseModel):
@@ -67,12 +66,9 @@ class Source(Strict):
     sections: list[Section] = Field(min_length=1, max_length=3)
 
 
-class Library(Strict):
-    version: int = Field(1, ge=1, le=1)
-    revision: str = Field("", max_length=64)
+class WaveSet(Strict):
     items: dict[Key, Wave] = Field(default_factory=dict, max_length=128)
     sources: dict[Key, Source] = Field(default_factory=dict, max_length=128)
-    bindings: dict[str, Key] = Field(default_factory=dict, max_length=30)
 
     @model_validator(mode="after")
     def consistent(self):
@@ -83,6 +79,40 @@ class Library(Strict):
         return self
 
 
+class Library(WaveSet):
+    version: int = Field(1, ge=1, le=1)
+    revision: str = Field("", max_length=64)
+    bindings: dict[str, Key] = Field(default_factory=dict, max_length=768)
+
+
+class Project(WaveSet):
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
+    name: Title
+    events: dict[EventKey, Title] = Field(default_factory=dict, max_length=128)
+
+
+class ProjectConfig(Strict):
+    version: int = Field(ge=1, le=1)
+    projects: list[Project] = Field(max_length=32)
+
+    @model_validator(mode="after")
+    def unique(self):
+        namespaces = {"user", "preset", "ovc", "panther"}
+        events = set()
+        for project in self.projects:
+            if project.id in namespaces or any(
+                not k.startswith(project.id + "-") for k in project.items
+            ):
+                raise ValueError("Duplicate, reserved or inconsistent project ID")
+            if events.intersection(project.events) or "constructor" in project.events:
+                raise ValueError("Duplicate or reserved event key")
+            namespaces.add(project.id)
+            events.update(project.events)
+        if len(events) > 256:
+            raise ValueError("Too many events")
+        return self
+
+
 class SavedWave(Strict):
     id: Key
     channel: int = Field(1, ge=1, le=2)
@@ -90,40 +120,70 @@ class SavedWave(Strict):
     immediate: bool = False
 
 
+def wave_file():
+    override = os.getenv("DGLAB_WAVE_FILE")
+    if override:
+        return Path(override).expanduser().absolute()
+    if os.name == "nt":
+        root = Path(os.getenv("LOCALAPPDATA") or Path.home() / "AppData/Local")
+    else:
+        root = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+        if not root.is_absolute():
+            root = Path.home() / ".local/share"
+    return root / "simple-custom-dg-lab-server" / "waves.json"
+
+
 class WaveStore:
     def __init__(self):
-        root = Path(
-            os.getenv("LOCALAPPDATA") or os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share"
-        )
-        self.path = Path(os.getenv("DGLAB_WAVE_FILE") or root / "StickFightDG/waves.json")
+        self.path = wave_file()
         builtins = Library.model_validate_json((EDITOR / "defaults.json").read_bytes())
         self.base = builtins.items
         self.sources = builtins.sources
+        self.projects = []
+        self.events = set()
+        config = os.getenv("DGLAB_WAVE_PROJECTS")
+        path = Path(config).expanduser() if config else self.path.with_name("wave-projects.json")
+        if config or path.is_file():
+            if path.stat().st_size > MAX_FILE:
+                raise ValueError("Project configuration is too large")
+            for project in ProjectConfig.model_validate_json(path.read_bytes()).projects:
+                self.base.update(project.items)
+                self.sources.update(project.sources)
+                self.events.update(project.events)
+                self.projects.append(project.model_dump(include={"id", "name", "events"}))
 
     def validate(self, lib):
         for event, key in lib.bindings.items():
+            name, separator, channel = event.partition(".")
             if (
-                event.removesuffix(".A").removesuffix(".B") not in EVENTS
-                or event.count(".") > 1
+                name not in self.events
+                or (separator and channel not in ("A", "B"))
                 or (key not in self.base and key not in lib.items)
             ):
-                raise HTTPException(422, "Invalid game binding")
+                raise HTTPException(422, "Unknown project event, channel or wave")
         if any(not key.startswith("user-") and key not in self.base for key in lib.items):
             raise HTTPException(422, "Unknown built-in ID")
 
     def read(self):
-        if not self.path.exists():
-            return Library()
+        return self._load(self.path) if self.path.exists() else Library()
+
+    def import_file(self, source: Path):
+        # Explicit, validated import only. An existing destination is never overwritten.
+        lib = self._load(source)
+        lib.revision = ""
+        return self.save(lib, create_only=True)
+
+    def _load(self, path):
         try:
-            if self.path.stat().st_size > MAX_FILE:
+            if path.stat().st_size > MAX_FILE:
                 raise ValueError
-            lib = Library.model_validate_json(self.path.read_bytes())
+            lib = Library.model_validate_json(path.read_bytes())
             self.validate(lib)
             return lib
         except (OSError, ValueError, ValidationError) as exc:
             raise HTTPException(409, "Invalid or unavailable waveform file") from exc
 
-    def save(self, lib):
+    def save(self, lib, *, create_only=False):
         self.validate(lib)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         lock = self.path.with_name(self.path.name + ".lock")
@@ -133,6 +193,8 @@ class WaveStore:
                 acquired = True
                 temp = None
                 try:
+                    if create_only and self.path.exists():
+                        raise HTTPException(409, "Wave library already exists")
                     if lib.revision != self.read().revision:
                         raise HTTPException(409, "Library changed. Reload before saving.")
                     lib.revision = uuid4().hex
@@ -175,7 +237,13 @@ def install(app, selected, execute, select):
 
     @app.get("/api/waves")
     def read():
-        return {"base": store.base, "sources": store.sources, "library": store.read(), "service": True}
+        return {
+            "base": store.base,
+            "sources": store.sources,
+            "library": store.read(),
+            "projects": store.projects,
+            "service": True,
+        }
 
     @app.get("/api/waves/{wave_id}")
     def export(wave_id: Key) -> Wave:

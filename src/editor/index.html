@@ -556,10 +556,10 @@
               <div class="bar"><small id="duration"></small><small id="clock"></small></div>
               <div id="issue"></div>
             </section>
-            <section class="card">
+            <section class="card" id="projectPanel" hidden>
               <div class="bar">
-                <h3>游戏事件</h3>
-                <span class="badge">Stick Fight</span>
+                <h3>项目绑定</h3>
+                <select id="project" aria-label="选择扩展项目"></select>
               </div>
               <div class="row" style="margin-top: 12px">
                 <label for="routeChannel">分配波形到</label>
@@ -665,18 +665,15 @@
         last = 0,
         drag = false,
         notifyTimer;
-      const events = {
-        Damage: "受伤",
-        Death: "死亡",
-        Melee: "近战",
-        Shoot: "射击",
-        Jump: "跳跃",
-        Blocked: "攻击被挡",
-        Parried: "拳击被挡",
-        Throw: "投掷",
-        Pickup: "拾取",
-        Kill: "击杀",
-      };
+      let projects = [], events = {};
+      function configureProjects(data) {
+        projects = data.projects ?? [];
+        const routes = projects.filter((project) => Object.keys(project.events).length);
+        $("projectPanel").hidden = !routes.length;
+        $("project").replaceChildren(...routes.map((project) => new Option(project.name, project.id)));
+        events = Object.assign({}, ...routes.map((project) => project.events));
+        $("project").onchange = render;
+      }
       const section = () => wave.sections[part],
         get = (k) => lib.items[k] || base[k];
       function toast(text) {
@@ -812,9 +809,9 @@
         for (const [prefix, label] of [
           ["user-", "我的波形"],
           ["preset-", "郊狼 · Coyote"],
-          ["ovc-", "负鼠 · OVC"],
-          ["panther-", "豹走棒 · Panther"],
-          ["game-", "游戏原版"],
+          ["ovc-", "负鼠 · Opossum"],
+          ["panther-", "豹走棒 · Leoprage Wand"],
+          ...projects.map((project) => [project.id + "-", project.name]),
         ]) {
           const items = { ...base, ...lib.items, [id]: wave };
           const keys = Object.keys(items).filter(
@@ -1008,7 +1005,8 @@
         $("endLabel").hidden = s.mode < 2;
         $("freqLabel").hidden = s.mode !== 0;
         $("routes").replaceChildren();
-        for (const [k, label] of Object.entries(events)) {
+        const project = projects.find((p) => p.id === $("project").value);
+        for (const [k, label] of Object.entries(project?.events ?? {})) {
           const channels = [...$("routeChannel").value];
           const keys = channels.map((c) => k + "." + c);
           const chosen = keys.every((key) => bindings[key] === id);
@@ -1032,10 +1030,10 @@
           b.setAttribute("aria-pressed", chosen);
         }
         $("routeNote").textContent =
-          "高亮事件使用本波形。再次点击恢复所选通道的默认逻辑。豹走棒仅使用 A 通道，通道开关与倍率由 Mod 设置。";
+          "高亮项已绑定本波形。再次点击可取消所选通道的绑定。";
         $("help").textContent = service
-          ? "按 ID 调用 /dungeon_lab_saved_pulse_message。与同机 Mod 共用波形库。"
-          : "保存后下次触发时使用。仍需在游戏中启用输出，事件强度按比例生效。";
+          ? "按 ID 调用 /dungeon_lab_saved_pulse_message。"
+          : "保存后由当前项目读取。预览不会向设备发送指令。";
         $("api").hidden = !service;
         redraw();
       }
@@ -1433,7 +1431,7 @@
           loadLibrary(await request(data));
           const next = get(id) ? id : Object.keys(base)[0];
           openWave(next, get(next));
-          toast("已保存 · 下次调用或事件触发时生效");
+          toast("已保存 · 下次调用时生效");
         } finally {
           document.querySelector("main").inert = false;
           saving = false;
@@ -1465,9 +1463,10 @@
       async function start() {
         const data = await request();
         service = data.service;
+        configureProjects(data);
         base = unpack(data.base, data.sources);
         loadLibrary(data.library);
-        $("host").textContent = service ? "本地服务" : "Stick Fight";
+        $("host").textContent = service ? "本地服务" : (projects[0]?.name ?? "本地编辑器");
         const first = Object.keys(lib.items)[0] || Object.keys(base)[0];
         openWave(first, get(first));
       }
