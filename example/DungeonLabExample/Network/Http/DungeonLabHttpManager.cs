@@ -8,7 +8,7 @@ namespace CustomDungeonLab
     {
         public static DungeonLabHttpManager Instance { get; private set; }
         private static readonly HttpClient httpClient = new HttpClient();
-        public int port = 4503;
+        public int port = 24800;
         public int strengthA = 0;
         public int strengthB = 0;
         public int strengthLimitA = 0;
@@ -27,8 +27,7 @@ namespace CustomDungeonLab
 
         public async void HttpPost(string jsonStr, HttpPath path)
         {
-            Debug.Log($"Http post: {jsonStr}");
-            var host = DungeonLabUtility.GetLocalIPv4();
+            var host = "127.0.0.1";
             var uri = $"http://{host}:{port}/{path.ToString().ToLower()}";
             try
             {
@@ -45,7 +44,7 @@ namespace CustomDungeonLab
 
         public async void HttpGet(HttpPath path)
         {
-            var host = DungeonLabUtility.GetLocalIPv4();
+            var host = "127.0.0.1";
             var uri = $"http://{host}:{port}/{path.ToString().ToLower()}";
             try
             {
@@ -159,12 +158,14 @@ namespace CustomDungeonLab
         DUNGEON_LAB_TEMP_STRENGTH_INFO = 5,
     }
 
+    [Serializable]
     public struct SimpleDungeonLabMessage
     {
         public string type;
         public string message;
     }
 
+    [Serializable]
     public struct DungeonLabStrengthMessage
     {
         public DungeonLabChannel channel;
@@ -172,23 +173,27 @@ namespace CustomDungeonLab
         public int value;
     }
 
+    [Serializable]
     public struct DungeonLabClearMessage
     {
         public DungeonLabChannel channel;
     }
 
+    [Serializable]
     public struct DungeonLabPulseMessage
     {
         public DungeonLabChannel channel;
         public string pulse;
     }
 
+    [Serializable]
     public struct DungeonLabPresetPulseMessage
     {
         public DungeonLabChannel channel;
         public string preset;
     }
 
+    [Serializable]
     public struct DungeonLabStrengthInfo
     {
         public int strengthA;

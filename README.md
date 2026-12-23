@@ -1,206 +1,132 @@
 # simple-custom-dg-lab-server
 
-> ## 简易的DG-LAB消息转发服务
+[下载 Windows x64 版 v2.0.0](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/tag/v2.0.0) · [更新与升级说明](RELEASE_NOTES.md) · [许可与安全](LICENSING.md) · [Stick Fight 插件](https://git.monblog.top/Stick_Mods/stick.plugins.dglab)
 
-> ### **⚠️ 使用声明**
->
-> 本工具仅供学习娱乐与合法用途使用。
->
-> 使用本工具即视为您同意自行承担一切使用后果。
->
-> 作者不对因使用本工具而导致的任何滥用、损害或法律问题承担责任。
+> 从 v0.0.5 升级请先备份 config.toml。新安装默认 TCP 24800，已有配置优先。客户端端口须与服务一致。直接下载 Windows EXE 即可使用，无需安装 Python。
 
-## 🐺简述
+基于 FastAPI 和 Uvicorn 的第三方 DG-LAB 中转服务。一个进程同时服务 V3 和 V4。WebSocket 面向自定义控制端，HTTP 面向游戏、Mod 和脚本。保留原有的通道编号与 HTTP 路径，允许旧客户端继续访问 WebSocket 根路径。
 
-一个基于[FastAPI](https://github.com/fastapi/fastapi)和[Uvicorn](https://github.com/encode/uvicorn)构建的简易[DG-LAB](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE)消息转发服务。
+## 快速开始
 
-主要为方便个人游戏开发和制作Mod自用，尽可能简易~~简陋~~，暂预期仅支持Windows和Linux系统下使用，附简单的Unity客户端脚本示例。
+Windows 可直接运行 `simple-custom-dg-lab-server.exe`。源码方式需 Python 3.11+。
 
-内置一个临时客户端通过WebSocket绑定DG-LAB APP，支持通过Http通知APP。同时支持第三方客户端连接WebSocket并与APP绑定进行通信。此处仅设计支持每组设备一一绑定，如有额外需求可自行编写代码实现。
-
-## 💡功能支持
-
-- 通道波形发送（DG-LAB 官方波形数据格式）
-- DG-LAB APP导出波形字符串发送（导出波形字符串解析）
-- 通道波形清空
-- 通道强度修改
-- Http请求控制DG-LAB APP
-- WebSocket连接控制DG-LAB APP
-
-## 📕快速上手
-
-1、请务必先看看[DG-LAB-OPENSOURCE](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE)官方的[文档说明](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE/blob/main/socket/README.md)和[WebSocket控制实现](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE/blob/main/socket/ws%E6%9C%8D%E5%8A%A1%E6%A0%B8%E5%BF%83%E6%96%B9%E6%B3%95%E8%AE%B2%E8%A7%A3-JavaScript.md)，对理解下文很有帮助！
-
-2、此处下载[最新版本Release](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/releases/latest) ，或拉取本项目工程。如选择自行部署此处默认用户有简单的Python基础。
-
-部署流程：
-
-1. 拉取主分支或下载代码文件，此处不再赘述
-2. 确保已安装Python，版本需求Python >= 3.11
-3. 创建虚拟环境， 执行 `pip install -r requirements.txt` 安装依赖
-
-3、解压后运行simple-custom-dg-lab-server.exe或simple-custom-dg-lab-server，如果是自行部署则使用你的Python解释器运行[src/main.py](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/blob/main/src/main.py)。此时将在可执行文件同级目录或工程 src 目录下生成配置文件 [config.toml](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/blob/main/src/config.toml)，内为杂项配置，一般不需要修改。
-
-**如未修改过配置文件，将默认在本地 `0.0.0.0:4503`启动用作消息转发的服务，同时在同一进程内运行内置客户端连接 WebSocket 并弹出二维码图片。如此处希望不希望启动内置客户端，可在配置文件修改 `RUN_TEMP_CLIENT`值为 false后重新运行。内置客户端连接本机服务默认使用 `TEMP_CLIENT_HOST = "127.0.0.1"`，二维码展示给 APP 的地址仍使用本机局域网 IP。**
-
-**默认所有非DG-LAB APP （下称APP）的客户端连接时自动弹出二维码图片并在终端输出用于APP绑定，扫码时请保证启动APP的手机与本机处于统一网络环境下。此二维码如有需要请自行留存或在客户端自行生成，规则见[官方文档](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE/blob/main/socket/README.md)，客户端断开连接后即失效。**
-
-下方介绍使用Http请求和WebSocket连接两种方式控制APP，请按需实现自己的客户端。WebSocket客户端实现逻辑可参考本仓库的[src/client.py](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/blob/main/src/client.py)。此处也提供在Unity实现的两种客户端示例，可在Release下载.unitypackage文件导入工程或查阅本仓库的[example](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/tree/main/example)目录。如果你使用[BepInEx](https://github.com/BepInEx/BepInEx)等框架编写插件，可以参考 [example\DungeonLabExample\Network\Http\DungeonLabHttpManager.cs](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/blob/main/example/DungeonLabExample/Network/Http/DungeonLabHttpManager.cs)的实现逻辑~~或者不嫌代码丑也可以复制去用~~。具体的波形发送规则，如一定时间内按间隔持续发送指定波形、随机波形等，就由用户在自己的客户端自行按需定制了~~比如敌方每动一下就发一次波形的沉浸式体验什么的~~。
-
-### Http请求
-
-如扫描绑定内置客户端自动连接时生成的二维码，可使用Http向 `http://服务所在IP:端口/请求路径`发送Json请求控制APP，服务所在IP一般取本机局域网IP，可调所使用的网络库或其他方式自行获取。**~~收到请求后服务会向所有连接的 APP 广播对应消息。本服务不保存APP返回的通道强度数据，仅发送消息告知APP执行对应行为~~。收到请求后不再向所有APP广播消息，改为仅向内置客户端绑定的APP发送。同时现在本服务会保存内置客户端绑定的APP的强度信息，新增Get请求路径 `/dungeon_lab_temp_strength_info`用于获取强度信息。**
-
-此处支持以下几种Http请求路径，**以下所有的请求都会在服务内部设置了 "clientId" 和 "targetId" 后向所有已连接的APP广播消息**：
-
-1、 `/dungeon_lab_message`
-
-请求类型：Post。消息结构同 [DG-LAB-OPENSOURCE](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE/blob/main/socket/README.md) 提供的 APP 收信协议，但无需发送"clientId"和"targetId"，此消息将在服务内部设置了 "clientId" 和 "targetId" 后直接转发给当前连接的所有DG-LAB APP 。下为请求Json参数：
-
-| 参数名  | 类型   | 描述                                                        |
-| :------ | :----- | :---------------------------------------------------------- |
-| type    | string | 消息类型，heartbeat，bind，msg，break，error，custom        |
-| message | string | 消息内容，为 APP 收信协议同名字段值，各消息类型下有不同格式 |
-
-2、 `/dungeon_lab_strength_message`
-
-请求类型：Post。设置指定的通道强度。下为请求Json参数：
-
-| 参数名  | 类型   | 描述                                          |
-| :------ | :----- | :-------------------------------------------- |
-| channel | int    | 通道，1代表A，2代表B                          |
-| mode    | string | 强度修改方式，0代表降低，1代表增加，2代表设置 |
-| value   | int    | 通道强度修改的参数                            |
-
-3、 `/dungeon_lab_clear_message`
-
-请求类型：Post。清除指定的通道当前波形。下为请求Json参数：
-
-| 参数名  | 类型 | 描述                 |
-| :------ | :--- | :------------------- |
-| channel | int  | 通道，1代表A，2代表B |
-
-4、 `/dungeon_lab_pulse_message`
-
-请求类型：Post。向指定通道发送波形数据。下为请求Json参数：
-
-| 参数名  | 类型   | 描述                                                                                                                                                                                                                                                                                                                                                                                                            |
-| :------ | :----- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| channel | int    | 通道，1代表A，2代表B                                                                                                                                                                                                                                                                                                                                                                                            |
-| pulse   | string | APP波形数据值字符串，形如'["0A0A0A0A00000000","0A0A0A0A0A0A0A0A","0A0A0A0A14141414","0A0A0A0A1E1E1E1E","0A0A0A0A28282828","0A0A0A0A32323232","0A0A0A0A3C3C3C3C","0A0A0A0A46464646","0A0A0A0A50505050","0A0A0A0A5A5A5A5A","0A0A0A0A64646464"]'<br />其中每个元素的前四位表示频率，后四位表示强度，可按照[官方文档](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE/blob/main/coyote/v3/README_V3.md)自行构建 |
-
-5、 `/dungeon_lab_preset_pulse_message`
-
-请求类型：Post。向指定通道发送 APP 导出的波形数据。下为请求Json参数：
-
-| 参数名  | 类型   | 描述                                                                                                                                                                                                                                                                               |
-| ------- | ------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| channel | int    | 通道，1代表A，2代表B                                                                                                                                                                                                                                                               |
-| preset  | string | APP导出的波形字符串，形如"Dungeonlab+pulse:5,1,8=0,20,35,3,1/0.00-1,25.00-0,50.00-0,75.00-0,100.00-1,100.00-1,100.00-1,0.00-1,0.00-0,0.00-1+section+0,20,21,1,1/0.00-1,100.00-1"<br />具体解析见下文，相比自己构建波形数据，除非有特殊定制波形或数据转换的需求，个人更推荐使用这种 |
-
-6、`/dungeon_lab_temp_strength_info`
-
-请求类型：Get。获取内置客户端绑定APP当前的强度信息，可以考虑定时请求。下为返回Json参数：
-
-| 参数名         | 类型 | 描述          |
-| :------------- | :--- | :------------ |
-| strengthA      | int  | 通道A强度     |
-| strengthB      | int  | 通道B强度     |
-| strengthLimitA | int  | 通道A强度上限 |
-| strengthLimitB | int  | 通道B强度上限 |
-
-### WebSocket连接
-
-如希望使用自定义的WebSocket客户端（下称自定义客户端）与APP进行绑定，可在启动服务后连接 `ws://服务所在IP:端口`，服务所在IP一般取本机局域网IP，可调所使用的网络库或其他方式自行获取。连接后将往客户端发送和APP绑定唯一ID消息结构一致的绑定消息Json，请保存自身的唯一ID。此时二维码将自动弹出，扫码后 APP 将绑定自身唯一ID及自定义客户端唯一ID，同时发送包含clientId和targetId的绑定消息。
-
-**连接期间，每隔默认30秒（可在配置文件修改）向所有客户端发送一次同APP心跳消息结构的心跳消息，绑定的双方客户端任一方断开连接将向另一方发送同APP断开连接消息结构的断连消息。****注意：任一客户端发送的所有非"custom"类型的消息将直接转发给互相绑定的另一方客户端，即自定义客户端发送的消息将转发给APP，APP发送的消息将转发给自定义客户端，**双方均使用[DG-LAB-OPENSOURCE](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE/blob/main/socket/README.md)提供的APP收信协议结构（因此也能够获取到APP返回的当前通道强度信息，请自行解析描述通道强度的字符串）**，Json结构如下：**
-
-| 参数名   | 类型   | 描述                                                        |
-| :------- | :----- | :---------------------------------------------------------- |
-| type     | string | 消息类型，有heartbeat、bind、msg、break、error              |
-| clientId | string | 自定义客户端的唯一ID                                        |
-| targetId | string | APP的唯一ID                                                 |
-| message  | string | 消息内容，为 APP 收信协议同名字段值，各消息类型下有不同格式 |
-
-**唯一的区别是新增了"custom"类型消息用于处理自定义行为，当前有且仅有发送APP导出的波形数据**，message格式为：`preset-通道名:APP导出的波形字符串`，形如"preset-A:Dungeonlab+pulse:5,1,8=0,20,35,3,1/0.00-1,25.00-0,50.00-0,75.00-0,100.00-1,100.00-1,100.00-1,0.00-1,0.00-0,0.00-1+section+0,20,21,1,1/0.00-1,100.00-1"，具体解析见下文。相比自己构建波形数据，除非有特殊定制波形或数据转换的需求，个人更推荐使用这种，APP内更加方便编辑和体验波形，效果更好调试效率也更高。
-
-此处也附上几种较常用的官方文档提供的消息格式：
-
-1、发送波形数据
-
-| type | message格式                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| :--- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| msg  | pulse-通道名:波形数据字符串<br />通道名为A或B<br />APP波形数据值字符串，形如'["0A0A0A0A00000000","0A0A0A0A0A0A0A0A","0A0A0A0A14141414","0A0A0A0A1E1E1E1E","0A0A0A0A28282828","0A0A0A0A32323232","0A0A0A0A3C3C3C3C","0A0A0A0A46464646","0A0A0A0A50505050","0A0A0A0A5A5A5A5A","0A0A0A0A64646464"]'<br />其中每个元素的前四位表示频率，后四位表示强度，可按照[官方文档](https://github.com/DG-LAB-OPENSOURCE/DG-LAB-OPENSOURCE/blob/main/coyote/v3/README_V3.md)自行构建 |
-
-2、清除通道波形
-
-| type | message格式                              |
-| :--- | :--------------------------------------- |
-| msg  | clear-通道值<br />通道值为0或1，对应A或B |
-
-3、修改通道强度
-
-| type | message格式                                                                                                                      |
-| :--- | :------------------------------------------------------------------------------------------------------------------------------- |
-| msg  | strength-通道值+修改方式+修改参数<br />通道值为0或1，对应A或B<br />修改方式为0或1或2，对应降低或增加或设置<br />修改参数为整形值 |
-
-4、中断连接，一般不需要自行发送，但需要自行处理收到的情况，本服务会在绑定的双方客户端任意一方断开时向另一方发送此消息
-
-| type  | message           | clientId             | targetId    |
-| :---- | :---------------- | :------------------- | :---------- |
-| break | 本服务将发送"209" | 自定义客户端的唯一ID | APP的唯一ID |
-
-5、通道强度信息，仅在APP的通道强度改变时自动发送，可自行解析字符串获取APP当前的通道强度数据
-
-| type | message                                                  | clientId             | targetId    |
-| :--- | :------------------------------------------------------- | :------------------- | :---------- |
-| msg  | strength-通道A强度+通道B强度+通道A强度上限+通道B强度上限 | 自定义客户端的唯一ID | APP的唯一ID |
-
-## 🔍APP导出波形数据解析
-
-DG-APP推出了波形文件导出的功能，因此我们可以比较方便地利用它在APP编辑好预设的波形小节然后导出使用。但是找了半天不知道为什么居然完全没找到有人做这个文件内容的解析，可能大家用二维码比较多，于是只好自己对着字符串硬~~电~~测了一晚上。
-
-**获取波形数据的方式：APP内长按波形，导出.pulse文件至本地，然后随便使用一个文本编辑器打开即可获得。**
-
-下为官方的预设波形导出的数据：
-
-```python
-{
-    "呼吸": r'Dungeonlab+pulse:35,1,8=0,20,0,1,1/0.00-1,20.00-0,40.00-0,60.00-0,80.00-0,100.00-1,100.00-1,100.00-1',
-    "潮汐": r'Dungeonlab+pulse:5,1,8=0,32,19,2,1/0.00-1,16.65-0,33.30-0,50.00-0,66.65-0,83.30-0,100.00-1,92.00-0,84.00-0,76.00-0,68.00-1',
-    "连击": r'Dungeonlab+pulse:0,1,8=0,34,19,1,1/100.00-1,0.00-1,100.00-1,66.65-0,33.30-0,0.00-1,0.00-0,0.00-1',
-    "快速按捏": r'Dungeonlab+pulse:5,1,8=0,20,19,1,1/0.00-1,28.55-1,0.00-1,52.50-1,0.00-1,73.40-1,0.00-1,87.25-1,0.00-1,100.00-1,0.00-1',
-    "按捏渐强": r'Dungeonlab+pulse:5,1,8=0,20,19,1,1/0.00-1,28.55-1,0.00-1,52.50-1,0.00-1,73.40-1,0.00-1,87.25-1,0.00-1,100.00-1,0.00-1',
-    "心跳节奏": r'Dungeonlab+pulse:5,1,16=65,20,5,1,1/100.00-1,100.00-1+section+0,20,19,1,1/0.00-1,0.00-0,0.00-0,0.00-0,0.00-1,75.00-1,83.30-0,91.65-0,100.00-1,0.00-1,0.00-0,0.00-0,0.00-0,0.00-1',
-    "压缩": r'Dungeonlab+pulse:0,1,16=52,16,0,2,1/100.00-1,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-1+section+0,20,0,1,1/100.00-1,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-0,100.00-1',
-    "节奏步伐": r'Dungeonlab+pulse:5,1,8=0,20,19,1,1/0.00-1,20.00-0,40.00-0,60.00-0,80.00-0,100.00-1,0.00-1,25.00-0,50.00-0,75.00-0,100.00-1,0.00-1,33.30-0,66.65-0,100.00-1,0.00-1,50.00-0,100.00-1,0.00-1,100.00-1,0.00-1,100.00-1,0.00-1,100.00-1,0.00-1,100.00-1',
-    "颗粒摩擦": r'Dungeonlab+pulse:0,1,8=0,38,24,2,1/100.00-1,100.00-0,100.00-1,0.00-1',
-    "渐变弹跳": r'Dungeonlab+pulse:20,1,16=0,30,44,2,1/0.00-1,33.30-0,66.65-0,100.00-1',
-    "波浪涟漪": r'Dungeonlab+pulse:5,1,16=0,60,51,4,1/0.00-1,50.00-0,100.00-1,73.35-1',
-    "雨水冲刷": r'Dungeonlab+pulse:25,1,8=4,0,38,1,1/33.50-1,66.75-0,100.00-1+section+44,54,34,1,1/100.00-1,100.00-1',
-    "变速敲击": r'Dungeonlab+pulse:15,1,8=14,20,40,1,1/100.00-1,100.00-0,100.00-1,0.00-1,0.00-0,0.00-0,0.00-1+section+65,20,39,1,1/100.00-1,100.00-0,100.00-0,100.00-1',
-    "信号灯": r'Dungeonlab+pulse:0,1,8=78,64,19,1,1/100.00-1,100.00-0,100.00-0,100.00-1+section+0,20,19,3,1/0.00-1,33.30-0,66.65-0,100.00-1',
-    "挑逗1": r'Dungeonlab+pulse:5,1,8=0,20,35,3,1/0.00-1,25.00-0,50.00-0,75.00-0,100.00-1,100.00-1,100.00-1,0.00-1,0.00-0,0.00-1+section+0,20,21,1,1/0.00-1,100.00-1',
-    "挑逗2": r'Dungeonlab+pulse:18,1,8=27,7,32,3,1/0.00-1,11.10-0,22.20-0,33.30-0,44.40-0,55.50-0,66.60-0,77.70-0,88.80-0,100.00-1+section+0,20,39,2,1/0.00-1,100.00-1',
-}
+```shell
+python -m venv .venv
+# Windows PowerShell
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python src/main.py
 ```
 
-每一条都可以看作是一个小节组，和APP界面对应，大部分内容其实很明显了："Dungeonlab+pulse"是前缀，"+section+"分割不同小节，中间的数字都是小节设置和脉冲数据。
+Linux 使用 `.venv/bin/python`。默认监听 `0.0.0.0:24800`，配置在源码 src 或 EXE 同目录的 config.toml，缺失时自动创建。使用单个服务进程，绑定和设备状态仅在内存中保存。
 
-以"呼吸": r'Dungeonlab+pulse:35,1,8=0,20,0,1,1/0.00-1,20.00-0,40.00-0,60.00-0,80.00-0,100.00-1,100.00-1,100.00-1'为例：
+1. 手机与电脑连接同一可信局域网。在电脑打开 [V4 配对码](http://127.0.0.1:24800/dungeon_lab_temp_client_qr.png?protocol=v4) 或 [V3 配对码](http://127.0.0.1:24800/dungeon_lab_temp_client_qr.png?protocol=v3)，使用对应 App 的 Socket 控制扫码。
+2. 查看 [在线 App 和设备](http://127.0.0.1:24800/dungeon_lab_devices)。V4 扫码成功后还需要 App 报告已连接的设备。HTTP 控制只针对内置控制端下选中的输出设备，不会向其他连接广播。
+3. [本地 API 文档](http://127.0.0.1:24800/docs) 可查看各端点的参数。先在未佩戴状态确认通道、上限、停止和断线流程。重启服务后需重新扫码。
 
-=前的三个值，35是休息时长的滑条值，1是播放速率，8目前没发现是什么，但看起来并不影响构建波形。
+本项目与 DG-LAB 官方无隶属关系。仅限符合当地年龄要求的成年人在明确同意下使用。请阅读[官方安全说明](https://github.com/dungeonlab-open/.github/blob/main/DG-LAB_LICENSE_CN.md)和[设备须知](https://github.com/dungeonlab-open/dglab-bluetooth-protocol/blob/main/safety-notices/coyote.md)，由佩戴者设置上限并保留随时停止的能力。网络断开或设备异常时不能保证远程停止指令送达，请直接在 App 或设备上停止。请勿公开二维码、令牌或配对地址。
 
-=后的五个值为小节配置，0为渐变起始频率的滑条值，20为渐变终点频率的滑条值，0为小节时长的滑条值，第一个1为频率渐变类型，第二个1为小节是否启用。
+## 设备与通道
 
-/后的每一组值表示脉冲的强度-锚点，这里我们只需要强度值就够了。
+V4 根据 [官方 SDK 的设备定义](https://github.com/dungeonlab-open/dglab-kit/blob/main/README_CN.md) 选择设备。V3 继续使用旧版 A/B 接口，没有 V4 的槽位类型和传感器状态。
 
-**以上的所有值，注意是滑条值的部分，它们不是真实数据，而是APP内滑动条的值，而这些条在不同区间的步长是不一样的，需要自行对照换算才能得到实际值。**
+| 设备 | V4 类型 | 输出 | 官方库 ID |
+| --- | --- | --- | --- |
+| 郊狼 | COYOTE_020、COYOTE_030 | A、B | preset-0 到 preset-23 |
+| 负鼠 | OVC_1 | A、B，跳过明确上报未接入配件的通道 | ovc-0 到 ovc-19 |
+| 豹走棒 | PANTHER_1 | 仅 A，相对强度以 10 为步长 | panther-0 到 panther-19 |
+| 灵猫 | BMTR_1 | 只读传感器，可读取压力和原始状态，不计入输出设备 | 无 |
 
-很明显，有了这些信息，我们可以使用这份字符串构建APP收信协议的脉冲数据，插入脉冲数据的数量可以根据小节时长、播放速率、休息时长（这个有点问题，APP的显示也疑似有Bug，可以忽略不计）算出，频率则可以根据频率的起始值和终点值按照渐变类型插值算出。这样就可以基本模拟出APP导出波形的效果了。此处可参考[src/utils.py](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/blob/main/src/utils.py)和[src/pulse_section.py](https://github.com/Kruziikloksu/simple-custom-dg-lab-server/blob/main/src/pulse_section.py)，里面是我快速处理的简易解析和转换~~超长临时~~代码。
+`GET /dungeon_lab_temp_client_info` 增加 deviceType、channelMask、mutedMask 和可选的 sensorPressure。channelMask 以位表示可用物理通道，1 是 A、2 是 B、3 是双通道。mutedMask 同样按位标记 App 静音的通道。只向 channelMask 中未静音的通道发送波形。对静音通道发送波形或调高强度会收到 HTTP 409 和响应头 `X-DGLAB-Error: channel_muted`，仍可清除任务和归零。只读压力取所选 App 的首个在线灵猫，多台传感器请用 `GET /dungeon_lab_devices` 查询完整列表。App 未上报上限时禁止向上调节强度，请在 App 内设置。
 
-## 结语
+## 波形工作台
 
-> 玩的开心！
+启动服务后在本机浏览器打开 [波形工作台](http://127.0.0.1:24800/waves)，无需连接设备。使用 HTTP 令牌时，在本机地址后加 `#` 和经过 URL 编码的令牌，避免分享含令牌的网址。工作台只做编辑和预览，保存不会向设备发指令。
 
-嗷呜！
+1. 选择 64 个官方波形或 12 个游戏原版波形之一。可直接修改、恢复原版、创建副本，或导入官方 SDK 波形、旧版 `Dungeonlab+pulse:` 文本、工作台 JSON、十六进制帧数组。
+2. 拖动设置强度，右键释放锚点，未锁定点自动插值。可按编号选点、修改频率、调整 1–3 个小节和末尾休息。下方绿线显示强度，橙线显示频率趋势。播放按钮只移动预览时间线。
+3. 先选 A+B、仅 A 或仅 B，再选择 Stick Fight 事件，点击 **保存并应用** 或 Ctrl+S。服务下一次按 ID 调用时重新读取波形。Mod 在本机读取相同文件。新建波形如未绑定事件，仍可通过服务调用。默认导出官方 SDK 波形。切换到工作台项目可额外保留锚点和小节，也可以只导出十六进制帧数组。
+4. 复制调用参数后，向 `POST /dungeon_lab_saved_pulse_message?bindingId=<当前绑定>` 提交 JSON。实际发送前核对设备和通道。旧的原始帧和预设字符串接口继续按请求内容解析，只有按 ID 调用才使用对应的本地覆盖版本。
+
+按[官方波形说明](https://www.dungeon-lab.cn/instructions-cn.html)，小节向上取整到完整脉冲元。支持固定、整节变化、元内变化、元间变化，也可按点编辑。普通点为 100 ms。导入的[郊狼帧](https://github.com/dungeonlab-open/dglab-bluetooth-protocol/blob/main/coyote/v3/README_CN.md)保留四组 25 ms 采样，前四字节编码频率，后四字节是 0–100 强度。频率参数并非 Hz，按设备区间量化。休息向下取整到 25 ms，末帧空位用零强度填充。高低频平衡由 App 管理。
+
+工作台的共享文件默认为 Windows 下的 `%LOCALAPPDATA%/StickFightDG/waves.json`，其他平台使用 XDG 数据目录或 `~/.local/share/StickFightDG/waves.json`。可用 `DGLAB_WAVE_FILE` 指定完整路径。每个文件最多 128 个自定义或覆盖条目，总计不超过 4 MiB，每条最多 3000 帧。有编辑数据时会重新编译并核对 raw。
+
+波形使用[官方 dglab-kit 的 Pulse 结构](https://github.com/dungeonlab-open/dglab-kit/blob/main/README_CN.md)。读取 `GET /api/waves/preset-0` 可取得单个 SDK 对象，也可把该格式直接提交给 `POST /dungeon_lab_pulse_message?channel=1&bindingId=<当前绑定>`。下面是一帧零强度的示例。
+
+```json
+{"label":{"cn":"静默","en":"Silence"},"raw":["0A0A0A0A00000000"]}
+```
+
+`GET /api/waves` 返回内置条目 base、编辑参数 sources 和本地 library。library.items 的每个值都是独立的 SDK 波形，library.sources 按相同 ID 记录可选编辑参数。纯 SDK 条目不需要 sources，工作台按 25 ms 逐点还原。写入时必须把完整的 library 对象作为 JSON 传给 `PUT /api/waves`，带上 `X-Wave-Edit: 1` 和读取时的 revision。事件绑定例如 `{"Shoot.A":"preset-17","Shoot.B":"preset-0"}`。旧的 `Shoot` 键同时适用于未单独绑定的 A/B。发生版本冲突会返回 409，先导出当前修改再刷新页面。文件写入使用临时文件和原子替换。若进程在保存中崩溃并遗留 waves.json.lock，确认所有写入者已退出、备份文件后再移除该锁。
+
+## 使用 HTTP
+
+默认仅接受本机回环地址上的请求。可通过环境变量 `DGLAB_HTTP_TOKEN` 开启 Bearer 认证，设置后除本机的工作台静态页面外，HTTP 请求都须带 `Authorization: Bearer <token>`。WebSocket 分开处理，手机无需令牌。不要把未保护的服务暴露到公网。远程部署要在前置网关处理 TLS、鉴权和访问限制。
+
+查询及控制使用以下约定。
+
+- `GET /dungeon_lab_temp_client_info?protocol=v4&index=0` 返回配对码文本、绑定状态、可选设备数和当前选择。默认 V4，V3 使用 `protocol=v3`。兼容字段 clientId 为内置控制端 ID，targetId 为 App ID，slotId 为设备槽位。bound 只表示有 App，非空 bindingId 才表示当前目标可选。
+- `GET /dungeon_lab_devices` 返回各 App 的设备、最新反馈与最近错误。多目标时将 `?bindingId=...` 附在控制路径上，或传 `?protocol=v4&targetId=...&slotId=...`。无匹配或多个匹配均返回 409。自动控制应始终使用 bindingId，断线、重新同步或停止后原标识失效。重新核对设备后再启用。
+- `GET /dungeon_lab_temp_strength_info` 返回 strengthA、strengthB、strengthLimitA、strengthLimitB，未上报的值为 null。
+- `POST /dungeon_lab_devices/refresh?targetId=...` 和 `POST /dungeon_lab_ping?targetId=...` 分别请求 V4 设备列表和 App 时间戳。
+
+| POST 路径 | JSON 示例 | 语义 |
+| --- | --- | --- |
+| /dungeon_lab_strength_message | `{"channel":1,"mode":2,"value":0}` | 0 降低，1 增加，2 固定。V4 固定仅允许归零，其他固定值返回 422 |
+| /dungeon_lab_clear_message | `{"channel":2}` | 清理 B 通道任务 |
+| /dungeon_lab_pulse_message | `{"channel":1,"pulse":["0A0A0A0A00000000"]}` | 支持十六进制帧数组和旧版 JSON 数组字符串，每帧 100 ms |
+| /dungeon_lab_saved_pulse_message | `{"id":"preset-0","channel":1,"scale":50,"immediate":false}` | 读取最新保存的波形，scale 只缩放帧内强度 |
+| /dungeon_lab_preset_pulse_message | `{"channel":1,"preset":"Dungeonlab+pulse:0,1,8=0,20,0,1,1/0.00-1,0.00-1"}` | 解析旧版导出的 .pulse 字符串，可选 scale 为 0 到 100 |
+| /dungeon_lab_message | `{"type":"msg","message":"clear-1"}` | 兼容 strength、pulse、clear 与 custom 的 preset-A / preset-B 命令 |
+| /dungeon_lab_stop | `{}` | 使当前 bindingId 失效，尝试清两通道任务并将两通道归零 |
+
+HTTP 通道 1、2 分别对应 A、B。V4 内部映射到 0、1。各波形请求均可指定 `"immediate":true` 替换旧波形。sent 仅表示已写出。V4 可追加 `wait=true` 等待实际任务响应，检查 result.reason 区分完成、清除、替换和取消。远端错误返回 502，超时返回 504。超时后请先确认设备状态，勿直接重试增量命令。V3 无任务回执。V4 正向调整要求收到当前强度和上限。
+
+## 自定义 WebSocket 控制端
+
+| 版本 | 控制端 | 手机扫码时使用的 WebSocket 地址 |
+| --- | --- | --- |
+| V4 | `ws://电脑IP:24800/v4` | `ws://电脑IP:24800/v4?tid=<hello.clientId>` |
+| V3 | `ws://电脑IP:24800/v3` 或根路径 | `ws://电脑IP:24800/v3/<bind.clientId>`，旧路径 `/<bind.clientId>` 也可用 |
+
+二维码封装见[官方服务说明](https://github.com/dungeonlab-open/dglab-websocket-server/blob/main/README_CN.md)。外部控制端自行生成其二维码。HTTP 的配对码只对应内置控制端。
+
+- V4 允许一个控制端连接多个 App。按 client_attached 得到的 App ID 发送 `{"type":"message","clientId":"<App ID>","data":{"t":"req","reqId":"1","m":"devices.get"}}`。服务按连接关系路由，不解析外部控制端的 data。设备操作格式参考[TypeScript SDK](https://github.com/dungeonlab-open/dglab-kit/blob/main/README_CN.md)和[Python SDK](https://github.com/dungeonlab-open/dglab-kit-python/blob/main/README_CN.md)。
+- V3 为一对一配对，支持路径挂接与显式 bind、数字命令 1–4、标准 clientMsg 定时波形、原项目 msg 和 custom 预设。绑定成功值为 200。对断线返回 break，需重新连接。无法解析的任意自定义波形不会被循环转发。
+- [Unity 示例](example/DungeonLabExample) 中 HTTP 走本机回环接口，WebSocket 示例演示 V3，pairingUrl 可交给二维码组件。V4 自定义控制端可参考 [SDK 联调测试](tests/sdk_smoke.py)。
+
+## 配置与开发
+
+[Misc] 保留 PORT、RUN_TEMP_CLIENT、HEARTBEAT_INTERVAL、LOG_TO_FILE。RUN_TEMP_CLIENT=false 时两套内置控制端一起关闭，外部连接不会被当作 HTTP 目标。旧 TEMP_CLIENT_HOST 已无需设置。SHOW_QR 控制终端 V4 配对码，V3_LEGACY_QR=true 适用于需要未编码旧地址的扫描器。自动选址优先选择 192.168.x.x，其次选择 10.x.x.x 和 172.16–31.x.x，避免直接使用 VPN 默认路由。多网卡时请核对手机可达地址，可用 DGLAB_PAIR_HOST 指定本机 IPv4，或设置优先级更高的 `PUBLIC_WS_URL = "ws://192.168.1.10:24800/v4"`，V3 自动使用同主机的 /v3。IDLE_TIMEOUT 与 RPC_TIMEOUT 均以秒计。V4 波形回执单独采用 PULSE_ACK_TIMEOUT（默认 8 秒）加上本次和同一通道排在前面尚未完成的波形总时长的 110%。替换和清除会重置对应通道的排队计时，不会重发波形。每个通道最多同时等待 128 个波形回执，满时追加请求会返回 429 和 `X-DGLAB-Error: queue_full`，仍可替换、清除和归零。配置改动后重启。
+
+```powershell
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/ruff check src tests
+./build.ps1
+# 可选，独立环境运行官方 SDK 对 Windows 成品的联调
+py -3.13 -m venv .venv/sdk
+.venv/sdk/Scripts/python -m pip install dglab-kit-python==0.1.2
+.venv/sdk/Scripts/python tests/sdk_smoke.py
+```
+
+修改内置预设或游戏模板后，执行 `.venv/Scripts/python src/export_waves.py` 更新 defaults.json。浏览器测试需要本机 Edge，安装 `npm install --prefix .venv/editor playwright-core` 后在 PowerShell 设置 `$env:NODE_PATH="$PWD/.venv/editor/node_modules"`，运行 `node tests/editor.cjs` 验证 Windows EXE 的编辑、保存、重载和导入。
+
+## 兼容范围
+
+官方库包含 24 个郊狼、20 个负鼠和 20 个豹走棒条目，共 1,653 帧。保留 0–15 的编号，新增的 8 个郊狼条目依次为挤压、气泡、律动、电波、舞步、攀登、树荫、脉冲。16 个历史预设经转换后与 dglab-kit 1.0.8 的同名郊狼波形逐帧一致，共 693 帧。强度取整时舍去小数，整节渐变在相邻脉冲元间共用边界频率，每个点内的频率保持一致。旧库中“快速按捏”重复了“按捏渐强”的记录，现根据 SDK 的帧结果重建。已保存的旧重复字符串没有名称，仍会按其实际数据解析。可用以下命令复查标签和每帧数据。
+
+```powershell
+npm install --prefix .venv/sdk dglab-kit@1.0.8
+Copy-Item tests/pulse_sdk.mjs .venv/sdk/pulse_sdk.mjs
+node .venv/sdk/pulse_sdk.mjs
+```
+
+旧版 `Dungeonlab+pulse:` 仅作为兼容输入。公开文档没有给出完整文件语法，头部第三个数值只做格式校验，不用它调整设备。非锚点数值与插值结果冲突时保留导出的强度并固定该小节的采样点。倍速、休息单位和未覆盖的滑条档位仍依赖原项目推算。
+
+更新 SDK 波形时先运行 `node .venv/sdk/pulse_sdk.mjs --update`，再运行 `.venv/Scripts/python src/export_waves.py` 并复查。SDK 数据来自 [dglab-kit 1.0.8](https://www.npmjs.com/package/dglab-kit/v/1.0.8)，单独保留[上游许可证](src/editor/SDK-LICENSE.txt)。测试使用模拟 App，无法替代真实 App、固件及设备上的验证。旧导出字符串按原项目推算的滑条映射转换，参考 [转换函数](src/pulse.py) 与 [16 份预设](src/presets.py)。不保证还原 App 编辑器的播放效果或兼容其他导出格式。
+
+
+## 许可与商业使用
+
+v2.0.0 整体采用 [GPL-3.0-only](LICENSE)。旧版已授予的 [MIT 许可](LICENSE-MIT-legacy.txt) 继续有效。遵守各组件许可与适用法律时可用于收费或免费产品。再分发请保留声明并按许可提供完整对应源码。请在使用前阅读[许可范围、商用条件、隐私和四种设备的安全须知](LICENSING.md)及 [DG-LAB 官方说明](https://github.com/dungeonlab-open/.github/blob/main/DG-LAB_LICENSE_CN.md)。

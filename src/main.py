@@ -1,51 +1,57 @@
-import asyncio
-import config
-import custom_logger
-import server
-import client
-from uvicorn import Config, Server
+import logging
+import os
+import sys
+import threading
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
+import uvicorn
 
-async def wait_for_server_started(uvicorn_server: Server, timeout: float = 10.0):
-    deadline = asyncio.get_running_loop().time() + timeout
-    while not uvicorn_server.started:
-        if uvicorn_server.should_exit:
-            raise RuntimeError("Server exited before startup completed")
-        if asyncio.get_running_loop().time() >= deadline:
-            raise TimeoutError("Timed out waiting for server startup")
-        await asyncio.sleep(0.05)
-
-
-async def async_main():
-    uvicorn_server = Server(Config(app=server.app, host=config.WS_SERVER_HOST, port=config.WS_SERVER_PORT))
-    server.server = uvicorn_server
-    server_task = asyncio.create_task(uvicorn_server.serve(), name="dglab-server")
-    temp_client_task = None
-
-    try:
-        await wait_for_server_started(uvicorn_server)
-        custom_logger.info(f"【Main】 Server started at {config.WS_SERVER_HOST}:{config.WS_SERVER_PORT}")
-
-        if config.RUN_TEMP_CLIENT:
-            uri = f"ws://{config.TEMP_CLIENT_HOST}:{config.WS_SERVER_PORT}"
-            temp_client_task = asyncio.create_task(client.run_client(uri), name="dglab-temp-client")
-
-        await server_task
-    finally:
-        if temp_client_task is not None:
-            await client.client_shutdown()
-            temp_client_task.cancel()
-            await asyncio.gather(temp_client_task, return_exceptions=True)
-        uvicorn_server.should_exit = True
-        await asyncio.gather(server_task, return_exceptions=True)
+from config import BASE, load_settings
+from relay import MAX_BYTES
+from server import create_app
 
 
 def main():
-    custom_logger.info("Starting...")
-    try:
-        asyncio.run(async_main())
-    except KeyboardInterrupt:
-        custom_logger.info("Exiting...")
+    settings = load_settings(Path(os.environ.get("DGLAB_CONFIG", BASE / "config.toml")))
+    if "--managed" in sys.argv:
+        settings = type(settings).model_validate(
+            {
+                **settings.model_dump(),
+                "SHOW_QR": False,
+                "PORT": int(os.environ.get("DGLAB_PORT", settings.PORT)),
+            }
+        )
+    if settings.LOG_TO_FILE:
+        handler = RotatingFileHandler(
+            BASE / "server.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+        )
+        logging.basicConfig(level=logging.INFO, handlers=[logging.StreamHandler(), handler])
+    # Uvicorn's access logs include WebSocket pairing IDs.
+    server = uvicorn.Server(
+        uvicorn.Config(
+            create_app(settings),
+            host=settings.HOST,
+            port=settings.PORT,
+            ws="websockets-sansio",
+            ws_max_size=MAX_BYTES,
+            access_log=False,
+            log_level="warning",
+            proxy_headers=False,
+            timeout_graceful_shutdown=3,
+        )
+    )
+
+    if "--managed" in sys.argv:
+        # Only the process that launched this copy owns the write end.
+        def watch_parent():
+            try:
+                sys.stdin.buffer.read(1)
+            finally:
+                server.should_exit = True
+
+        threading.Thread(target=watch_parent, daemon=True).start()
+    server.run()
 
 
 if __name__ == "__main__":

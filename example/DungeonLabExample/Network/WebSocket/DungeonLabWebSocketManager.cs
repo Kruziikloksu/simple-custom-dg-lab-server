@@ -1,4 +1,4 @@
-﻿using Sirenix.OdinInspector;
+using Sirenix.OdinInspector;
 using System;
 using System.Net.WebSockets;
 using UnityEngine;
@@ -9,9 +9,11 @@ namespace CustomDungeonLab
     {
         public static DungeonLabWebSocketManager Instance { get; private set; }
         private WebSocketClient client;
-        public int port = 4503;
+        public int port = 24800;
         public string clientId = "";
         public string targetId = "";
+        public string pairingUrl = "";
+        private string endpoint;
         public int strengthA = 0;
         public int strengthB = 0;
         public int strengthLimitA = 0;
@@ -57,6 +59,7 @@ namespace CustomDungeonLab
                 host = DungeonLabUtility.GetLocalIPv4();
             }
             var uri = $"ws://{host}:{port}";
+            endpoint = uri;
             client?.Connect(uri);
         }
 
@@ -80,6 +83,7 @@ namespace CustomDungeonLab
 
         public void ClearBind()
         {
+            pairingUrl = "";
             clientId = "";
             targetId = "";
             strengthA = 0;
@@ -100,15 +104,15 @@ namespace CustomDungeonLab
 
         public void OnMessageReceived(string message)
         {
-            Debug.Log($"ReceiveMessage: {message}");
             DungeonLabMessage messageData = JsonUtility.FromJson<DungeonLabMessage>(message);
             if (messageData.type == "bind")
             {
                 if (messageData.message == "targetId")
                 {
                     clientId = messageData.clientId;
+                    pairingUrl = "https://www.dungeon-lab.com/app-download.php#DGLAB-SOCKET#" + Uri.EscapeDataString(endpoint + "/" + clientId);
                 }
-                else if (messageData.message == "DGLAB")
+                else if (messageData.message == "DGLAB" || messageData.message == "200")
                 {
                     if (messageData.clientId == clientId)
                     {
@@ -198,7 +202,6 @@ namespace CustomDungeonLab
         #region Send
         public void Send(string message)
         {
-            Debug.Log("Send message: " + message);
             client?.Send(message);
         }
 
@@ -253,6 +256,7 @@ namespace CustomDungeonLab
         #endregion
     }
 
+    [Serializable]
     public struct DungeonLabMessage
     {
         public string type;

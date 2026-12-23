@@ -1,60 +1,95 @@
 import os
 import socket
-import logging
 import sys
 import tomllib
+from ipaddress import IPv4Address
+from pathlib import Path
+from urllib.parse import quote, urlsplit
 
-default_config = """
-[Misc]
-PORT = 4503
-RUN_TEMP_CLIENT = true
-TEMP_CLIENT_HOST = "127.0.0.1"
-HEARTBEAT_INTERVAL = 30
-LOG_TO_FILE = false
-"""
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+BASE = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 
 
-def ensure_config():
-    config_path = get_config_path()
-    if not os.path.exists(config_path):
-        with open(config_path, "w") as f:
-            f.write(default_config)
-        print(f"Create config file: {config_path}")
+def lan_rank(address: str) -> int:
+    # Prefer a home LAN over VPN default routes and virtual bridges.
+    a, b, *_ = IPv4Address(address).packed
+    if a == 192 and b == 168:
+        return 3
+    if a == 10:
+        return 2
+    if a == 172 and 16 <= b <= 31:
+        return 1
+    return 0
 
 
-def get_config_path():
-    base_path = get_base_path()
-    return os.path.join(base_path, 'config.toml')
-
-
-def get_base_path():
-    if getattr(sys, 'frozen', False):
-        return os.path.dirname(sys.executable)
-    else:
-        return os.path.dirname(os.path.abspath(__file__))
-
-
-def load_toml_config():
-    config_path = get_config_path()
-    with open(config_path, "rb") as f:
-        return tomllib.load(f)
-
-
-def get_local_ip():
+def local_ip() -> str:
+    candidates = []
     try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(('8.8.8.8', 80))
-            return s.getsockname()[0]
-    except Exception:
-        return socket.gethostbyname(socket.gethostname())
+        for entry in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_STREAM):
+            candidates.append(entry[4][0])
+    except OSError:
+        pass
+    # Some systems only resolve the hostname to loopback. A UDP connect queries
+    # the local route without sending a packet. Never advertise a tunnel-only address.
+    if not any(lan_rank(ip) == 3 for ip in candidates):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.connect(("192.0.2.1", 80))
+                candidates.insert(0, sock.getsockname()[0])
+        except OSError:
+            pass
+    return max((ip for ip in candidates if lan_rank(ip)), key=lan_rank, default="127.0.0.1")
 
-ensure_config()
-toml_config = load_toml_config().get("Misc", {})
-RUN_TEMP_CLIENT = toml_config.get("RUN_TEMP_CLIENT", True)
-WS_SERVER_HOST = "0.0.0.0"
-WS_CLIENT_HOST = get_local_ip() #socket.gethostbyname(socket.gethostname())
-TEMP_CLIENT_HOST = toml_config.get("TEMP_CLIENT_HOST", "127.0.0.1")
-WS_SERVER_PORT = toml_config.get("PORT", 4503)
-HEARTBEAT_INTERVAL = toml_config.get("HEARTBEAT_INTERVAL", 30)
-LOG_LEVEL = logging.DEBUG
-LOG_TO_FILE = toml_config.get("LOG_TO_FILE", False)
+
+class Settings(BaseModel):
+    model_config = ConfigDict(strict=True, frozen=True)
+    HOST: str = "0.0.0.0"
+    PORT: int = Field(24800, ge=1, le=65535)
+    RUN_TEMP_CLIENT: bool = True
+    PUBLIC_WS_URL: str = ""
+    HEARTBEAT_INTERVAL: float = Field(30, gt=0, le=3600)
+    IDLE_TIMEOUT: float = Field(300, gt=0, le=86400)
+    RPC_TIMEOUT: float = Field(5, gt=0, le=120)
+    PULSE_ACK_TIMEOUT: float = Field(8, gt=0, le=120)
+    SHOW_QR: bool = True
+    V3_LEGACY_QR: bool = False
+    LOG_TO_FILE: bool = False
+
+    @field_validator("PUBLIC_WS_URL")
+    @classmethod
+    def validate_url(cls, url: str) -> str:
+        if url:
+            parts = urlsplit(url)
+            if (
+                parts.scheme not in ("ws", "wss")
+                or not parts.hostname
+                or parts.username is not None
+                or "?" in url
+                or "#" in url
+                or parts.port == 0
+            ):
+                raise ValueError(
+                    "PUBLIC_WS_URL must be a ws(s) URL without credentials, query or fragment"
+                )
+        return url
+
+    def ws_url(self) -> str:
+        if self.PUBLIC_WS_URL:
+            return self.PUBLIC_WS_URL
+        host = (os.getenv("DGLAB_PAIR_HOST") or local_ip()) if self.HOST == "0.0.0.0" else self.HOST
+        return f"ws://{host}:{self.PORT}/v4"
+
+
+def pairing_url(base: str, controller_id: str) -> str:
+    endpoint = quote(f"{base}?tid={controller_id}", safe="")
+    return f"https://dungeon-lab.cn/s/?v=1&action=socket&url={endpoint}"
+
+
+def load_settings(path: Path = BASE / "config.toml") -> Settings:
+    if not path.exists():
+        import json
+
+        lines = [f"{k} = {json.dumps(v)}" for k, v in Settings().model_dump().items()]
+        path.write_text("[Misc]\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    return Settings.model_validate(tomllib.loads(path.read_text(encoding="utf-8-sig")).get("Misc", {}))

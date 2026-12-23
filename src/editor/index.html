@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>波形工作台 · DG-LAB</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --fg: #1d302f;
+        --sub: #657674;
+        --line: #dce5e1;
+        --green: #08796b;
+        --mint: #def2ea;
+        --orange: #df7441;
+        --paper: white;
+      }
+      body {
+        margin: 0;
+        background: #f3f6f4;
+        color: var(--fg);
+        font:
+          14px/1.5 "Segoe UI",
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: white;
+        padding: 8px 12px;
+        min-width: 0;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button {
+        font-weight: 550;
+        white-space: nowrap;
+        transition: 0.15s;
+      }
+      button:hover {
+        border-color: var(--green);
+        background: #f2faf6;
+      }
+      button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #44bfae;
+        outline-offset: 2px;
+      }
+      .primary {
+        background: var(--green);
+        color: white;
+        border-color: transparent;
+      }
+      .primary:hover {
+        background: #005c51;
+      }
+      .ghost {
+        background: transparent;
+        border-color: transparent;
+        color: var(--sub);
+      }
+      .row,
+      header,
+      .brand,
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .bar,
+      header {
+        justify-content: space-between;
+      }
+      header {
+        background: white;
+        border-bottom: 1px solid var(--line);
+        padding: 16px 28px;
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        flex-wrap: wrap;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .brand svg {
+        width: 35px;
+        height: 35px;
+      }
+      .brand small {
+        font-size: 12px;
+        border-left: 1px solid var(--line);
+        padding-left: 13px;
+        color: var(--sub);
+        font-weight: 500;
+      }
+      small,
+      .sub {
+        font-size: 12px;
+        color: var(--sub);
+      }
+      #status {
+        max-width: 260px;
+        color: var(--green);
+      }
+      .warn {
+        color: #aa4513 !important;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 228px minmax(0, 1fr);
+        margin: auto;
+        max-width: 1700px;
+      }
+      aside {
+        border-right: 1px solid var(--line);
+        background: #f9fbfa;
+        height: calc(100vh - 73px);
+        position: sticky;
+        top: 73px;
+        overflow: auto;
+        padding: 22px 14px;
+      }
+      #search {
+        width: 100%;
+        margin-top: 14px;
+        background: #eff3f1;
+        border: none;
+      }
+      nav h4 {
+        letter-spacing: 1px;
+        margin: 20px 8px 6px;
+        font-size: 12px;
+        color: var(--sub);
+        font-weight: 500;
+      }
+      nav button {
+        padding: 9px 10px;
+        background: none;
+        border: 0;
+        width: 100%;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 500;
+        text-align: left;
+      }
+      nav button span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex: 1;
+      }
+      nav button small {
+        font:
+          11px Consolas,
+          monospace;
+      }
+      button.chosen,
+      nav button.chosen {
+        color: #006558;
+        background: var(--mint);
+        border-color: #a4d8c9;
+        font-weight: 650;
+      }
+      article {
+        min-width: 0;
+        padding: 25px 28px 40px;
+      }
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h3 {
+        font-size: 15px;
+        font-weight: 650;
+      }
+      #name {
+        background: none;
+        font-size: 24px;
+        font-weight: 700;
+        border: 1px solid transparent;
+        padding: 3px;
+        margin-left: -3px;
+        width: min(390px, 100%);
+      }
+      #name:hover {
+        border-color: var(--line);
+      }
+      #meta {
+        font-size: 12px;
+        margin-top: 4px;
+        color: var(--sub);
+        font-family: Consolas, "Microsoft YaHei", monospace;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 282px;
+        gap: 18px;
+        margin-top: 20px;
+        align-items: start;
+      }
+      .card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px 20px;
+        min-width: 0;
+        box-shadow: 0 2px 4px #213b3103;
+      }
+      .stack {
+        display: grid;
+        gap: 16px;
+        min-width: 0;
+      }
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .tight {
+        gap: 5px;
+      }
+      .small button {
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+      #plot,
+      #timeline {
+        display: block;
+        width: 100%;
+        touch-action: none;
+      }
+      #plot {
+        height: 250px;
+        cursor: crosshair;
+        margin-top: 8px;
+      }
+      #timeline {
+        height: 114px;
+        cursor: pointer;
+      }
+      #readout {
+        font:
+          13px Consolas,
+          monospace;
+        color: var(--green);
+      }
+      .divider {
+        height: 1px;
+        background: var(--line);
+        margin: 15px 0;
+      }
+      .segment {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .segment button {
+        font-size: 12px;
+        padding: 6px 10px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 13px 10px;
+        margin-top: 14px;
+      }
+      label {
+        font-size: 12px;
+        color: var(--sub);
+        display: block;
+      }
+      label input,
+      label select {
+        width: 100%;
+        margin-top: 5px;
+        color: var(--fg);
+        font-size: 14px;
+        padding: 8px;
+      }
+      label.full {
+        grid-column: 1/-1;
+      }
+      .badge {
+        border-radius: 5px;
+        font-size: 11px;
+        background: #f2f5f3;
+        color: var(--sub);
+        padding: 4px 7px;
+        white-space: nowrap;
+      }
+      #play {
+        border-radius: 40px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 13px;
+        padding: 6px 14px;
+      }
+      #routes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 12px;
+      }
+      #routes button {
+        font-size: 12px;
+        padding: 6px 9px;
+      }
+      #routes button.other {
+        border-style: dashed;
+      }
+      #pointIndex,
+      #pointValue {
+        width: 60px;
+        padding: 4px 7px;
+      }
+      .note {
+        margin-top: 10px;
+        display: block;
+        color: var(--sub);
+        font-size: 12px;
+        line-height: 1.75;
+      }
+      .accent {
+        color: var(--green);
+      }
+      #delete {
+        color: #b94b32;
+      }
+      dialog {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        width: min(530px, 92vw);
+        padding: 22px;
+        color: var(--fg);
+      }
+      dialog::backdrop {
+        background: #13252365;
+      }
+      textarea {
+        width: 100%;
+        border: 1px solid var(--line);
+        padding: 10px;
+        border-radius: 8px;
+        margin: 14px 0;
+        resize: vertical;
+      }
+      #files {
+        width: 100%;
+        margin-top: 12px;
+      }
+      #issue {
+        color: #af4225;
+        white-space: pre-line;
+      }
+      #message {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #1e3734;
+        color: white;
+        box-shadow: 0 6px 30px #21342d20;
+        padding: 12px 20px;
+        border-radius: 10px;
+        z-index: 10;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 1150px) {
+        main {
+          grid-template-columns: 190px minmax(0, 1fr);
+        }
+        .grid {
+          grid-template-columns: minmax(0, 1fr) 245px;
+          gap: 12px;
+        }
+        article {
+          padding: 20px 14px;
+        }
+        .card {
+          padding: 14px;
+        }
+        .brand small {
+          display: none;
+        }
+      }
+      @media (max-width: 940px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        #name {
+          max-width: 245px;
+        }
+        header {
+          position: static;
+          padding: 12px;
+        }
+        .bar {
+          flex-wrap: wrap;
+        }
+        aside {
+          top: 0;
+          height: 100vh;
+        }
+      }
+      @media (max-width: 640px) {
+        main {
+          display: block;
+        }
+        aside {
+          position: static;
+          height: auto;
+          border: 0;
+          padding: 10px 14px;
+        }
+        nav {
+          display: flex;
+          overflow: auto;
+          gap: 4px;
+          margin-top: 10px;
+        }
+        nav h4,
+        nav small {
+          display: none;
+        }
+        nav button {
+          width: auto;
+        }
+        nav button span {
+          max-width: 150px;
+        }
+        article {
+          padding-top: 6px;
+        }
+        #plot {
+          height: 204px;
+        }
+        #search {
+          margin-top: 8px;
+        }
+        #status {
+          width: 100%;
+        }
+      }
+    </style>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36">
+          <rect fill="#08796b" width="36" height="36" rx="10" />
+          <path
+            stroke="white"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            d="M7 17v3m5-9v14m6-19v24m6-17v11m5-8v4"
+          /></svg
+        >波形工作台 <small id="host">DG-LAB</small>
+      </div>
+      <div class="row wrap">
+        <small id="status" role="status">加载中…</small><button id="import">导入</button
+        ><button id="export">导出</button><button id="save" class="primary">保存并应用</button>
+      </div>
+    </header>
+    <main>
+      <aside>
+        <div class="bar">
+          <h3>波形库</h3>
+          <button id="add" class="ghost accent">＋ 新建</button>
+        </div>
+        <input id="search" type="search" placeholder="搜索波形" aria-label="搜索波形" />
+        <nav id="library"></nav>
+      </aside>
+      <article>
+        <div class="bar">
+          <div>
+            <input id="name" aria-label="波形名称" maxlength="60" />
+            <div class="row wrap">
+              <div id="meta"></div>
+              <input
+                id="english"
+                aria-label="英文名称"
+                placeholder="英文名（可选）"
+                maxlength="60"
+                style="font-size: 12px; width: 152px; padding: 4px 8px"
+              />
+            </div>
+          </div>
+          <div class="row small wrap">
+            <button id="undo">撤销</button><button id="copy">创建副本</button
+            ><button id="restore">恢复原版</button><button id="delete" hidden>删除</button>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="stack">
+            <section class="card">
+              <div class="bar">
+                <div class="segment" id="tabs"></div>
+                <div class="row small">
+                  <button id="dropSection" class="ghost">移除小节</button
+                  ><button id="appendSection">＋ 小节</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="bar">
+                <h3>脉冲元 · 强度</h3>
+                <span id="readout"></span>
+              </div>
+              <canvas id="plot" aria-label="拖动设置脉冲强度锚点"></canvas>
+              <div class="bar small wrap">
+                <div class="row tight wrap">
+                  <button id="minus">－</button><span id="length"></span><button id="plus">＋</button>
+                </div>
+                <div class="row tight">
+                  <small>点</small
+                  ><input id="pointIndex" type="number" min="1" aria-label="选择第几个点" /><small>强度</small
+                  ><input id="pointValue" type="number" min="0" max="100" aria-label="选中点强度" /><button
+                    id="unlock"
+                  >
+                    释放锚点
+                  </button>
+                </div>
+              </div>
+              <small class="note"
+                >拖动设置实心锚点，空心点自动插值。右键释放锚点。加号在选中点后插入，减号只移除未锁定的点。</small
+              >
+            </section>
+            <section class="card">
+              <div class="bar">
+                <div class="row">
+                  <h3>完整波形</h3>
+                  <span class="badge">仅预览</span>
+                </div>
+                <button id="play">▶ 播放</button>
+              </div>
+              <canvas id="timeline" aria-label="完整波形时间轴"></canvas>
+              <div class="bar"><small id="duration"></small><small id="clock"></small></div>
+              <div id="issue"></div>
+            </section>
+            <section class="card">
+              <div class="bar">
+                <h3>游戏事件</h3>
+                <span class="badge">Stick Fight</span>
+              </div>
+              <div class="row" style="margin-top: 12px">
+                <label for="routeChannel">分配波形到</label>
+                <select id="routeChannel">
+                  <option value="AB">A + B 通道</option>
+                  <option value="A">仅 A 通道</option>
+                  <option value="B">仅 B 通道</option>
+                </select>
+              </div>
+              <div id="routes"></div>
+              <div class="note" id="routeNote"></div>
+            </section>
+          </div>
+          <div class="stack">
+            <section class="card">
+              <h3>小节参数</h3>
+              <div class="fields">
+                <label class="full"
+                  >频率变化<select id="mode">
+                    <option value="1">固定</option>
+                    <option value="2">整节渐变</option>
+                    <option value="3">元内渐变</option>
+                    <option value="4">元间渐变</option>
+                    <option value="0">逐点编辑</option>
+                  </select></label
+                >
+                <label id="startLabel">起始参数<input id="start" type="number" min="10" max="1000" /></label>
+                <label id="endLabel">结束参数<input id="end" type="number" min="10" max="1000" /></label>
+                <label class="full" id="freqLabel" hidden
+                  >选中点频率参数<input id="freq" type="number" min="10" max="1000"
+                /></label>
+                <label
+                  >单点时长<select id="step">
+                    <option value="100">100 ms</option>
+                    <option value="50">50 ms</option>
+                    <option value="25">25 ms</option>
+                  </select></label
+                >
+                <label
+                  >小节目标 (ms)<input type="number" id="target" min="25" max="300000" step="25"
+                /></label>
+              </div>
+              <div id="actual" class="note accent"></div>
+              <small class="note">频率参数范围 10–1000，值越小频率越高。橙线表示频率变化趋势。</small>
+              <div class="divider"></div>
+              <label>波形末尾休息 (ms)<input type="number" id="rest" min="0" max="300000" step="25" /></label>
+              <small class="note">休息按 25 ms 向下取整，末帧不足 100 ms 的部分补零。</small>
+            </section>
+            <section class="card">
+              <h3>快速整形</h3>
+              <div class="segment" style="margin-top: 12px">
+                <button id="triangle">三角</button><button id="ramp">渐强</button
+                ><button id="flat">平稳</button><button id="reverse">反转</button>
+              </div>
+              <small class="note">整形只改变当前小节的强度曲线。</small>
+            </section>
+            <section class="card">
+              <h3>运行时使用</h3>
+              <p class="note" id="help"></p>
+              <button id="api" style="margin-top: 12px">复制调用参数</button
+              ><small class="note">保存不会发送设备指令。强度上限和高低频平衡仍由 App 管理。</small>
+            </section>
+          </div>
+        </div>
+      </article>
+    </main>
+    <dialog id="modal">
+      <div class="bar">
+        <h3 id="dialogTitle">导入波形</h3>
+        <button id="cancel" class="ghost">关闭</button>
+      </div>
+      <div id="inControls">
+        <p class="note">
+          旧版滑条值按兼容规则转换，无法还原的自动点会固定为原始强度。支持官方 SDK 的 label + raw、工作台
+          JSON、旧版 Dungeonlab+pulse 文本或十六进制帧数组。导入后会创建副本。
+        </p>
+        <input type="file" id="files" accept=".json,.pulse,.txt" />
+      </div>
+      <textarea id="text" rows="9" placeholder="粘贴波形数据"></textarea>
+      <div class="bar">
+        <button id="format">切换为帧数组</button><button id="confirm" class="primary">导入副本</button>
+      </div>
+    </dialog>
+    <div id="message" role="status" hidden></div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const clone = (o) => JSON.parse(JSON.stringify(o));
+      const token = decodeURIComponent(location.hash.slice(1));
+      const header = token ? { Authorization: "Bearer " + token } : {};
+      let base,
+        lib,
+        service,
+        id,
+        wave,
+        part = 0,
+        selected = 0,
+        dirty = false,
+        historyStack = [],
+        preview = null,
+        playing = false,
+        position = 0,
+        last = 0,
+        drag = false,
+        notifyTimer;
+      const events = {
+        Damage: "受伤",
+        Death: "死亡",
+        Melee: "近战",
+        Shoot: "射击",
+        Jump: "跳跃",
+        Blocked: "攻击被挡",
+        Parried: "拳击被挡",
+        Throw: "投掷",
+        Pickup: "拾取",
+        Kill: "击杀",
+      };
+      const section = () => wave.sections[part],
+        get = (k) => lib.items[k] || base[k];
+      function toast(text) {
+        if ($("modal").open) $("modal").append($("message"));
+        else document.body.append($("message"));
+        $("message").textContent = text;
+        $("message").hidden = false;
+        clearTimeout(notifyTimer);
+        notifyTimer = setTimeout(() => ($("message").hidden = true), 4000);
+      }
+      function guard(fn) {
+        return async (...args) => {
+          try {
+            await fn(...args);
+          } catch (e) {
+            toast(e.message);
+          }
+        };
+      }
+      function integer(n, lo, hi) {
+        if (!Number.isInteger(n) || n < lo || n > hi)
+          throw Error("数值应为 " + lo + " 到 " + hi + " 之间的整数");
+        return n;
+      }
+      function interpolate(a) {
+        const indexes = [];
+        a.forEach((v, i) => {
+          if (v !== null) {
+            if (!Number.isFinite(v) || v < 0 || v > 100) throw Error("强度范围 0–100");
+            indexes.push(i);
+          }
+        });
+        if (!indexes.length) return a.map(() => 0);
+        let k = 0;
+        return a.map((v, i) => {
+          while (k + 1 < indexes.length && indexes[k + 1] <= i) k++;
+          const l = indexes[k],
+            r = indexes[k + 1] ?? l;
+          return Math.floor(l === r || i <= l ? a[l] : a[l] + ((a[r] - a[l]) * (i - l)) / (r - l));
+        });
+      }
+      const encode = (n) =>
+        n <= 100 ? n : n <= 600 ? 100 + Math.floor((n - 100) / 5) : 200 + Math.floor((n - 600) / 10);
+      const decode = (n) => (n <= 100 ? n : n <= 200 ? 100 + 5 * (n - 100) : 600 + 10 * (n - 200));
+      const hex = (n) => n.toString(16).padStart(2, "0").toUpperCase();
+      function compile(w) {
+        if (!Array.isArray(w.sections) || w.sections.length < 1 || w.sections.length > 3)
+          throw Error("需要 1–3 个小节");
+        const values = [],
+          freq = [],
+          ranges = [],
+          frames = [];
+        for (const s of w.sections) {
+          if (
+            ![25, 50, 100].includes(s.step) ||
+            !Array.isArray(s.points) ||
+            !s.points.length ||
+            s.points.length > 12000
+          )
+            throw Error("脉冲元格式无效");
+          integer(s.mode, 0, 4);
+          integer(s.start, 10, 1000);
+          integer(s.end, 10, 1000);
+          integer(s.duration, 25, 300000);
+          const v = interpolate(s.points),
+            span = s.step / 25,
+            cycle = v.length * span,
+            repeat = Math.ceil(s.duration / (cycle * 25)),
+            count = repeat * cycle;
+          if (values.length + count > 12000) throw Error("实际总时长不能超过 300 秒");
+          if (s.mode === 0 && s.frequencies?.length !== v.length) throw Error("逐点频率不完整");
+          ranges.push({ offset: values.length, count, cycle, repeat });
+          for (let i = 0; i < count; i++) {
+            const point = Math.floor(i / span) % v.length;
+            // Keep per-point timing in sync with pulse.compile_sections and WaveCodec.
+            const turn = Math.floor(i / cycle),
+              edge = v.length - 1;
+            const [n, intervals] = [
+              [0, 1],
+              [0, 1],
+              edge ? [turn * edge + point, repeat * edge] : [turn, repeat - 1],
+              [point, edge],
+              [turn, repeat - 1],
+            ][s.mode];
+            const period =
+              s.mode === 0
+                ? integer(s.frequencies[point], 10, 1000)
+                : s.start + Math.floor(((s.end - s.start) * n) / Math.max(1, intervals));
+            freq.push(decode(encode(period)));
+            values.push(v[point]);
+          }
+        }
+        const total = Math.ceil((values.length + Math.floor(integer(w.rest, 0, 300000) / 25)) / 4) * 4;
+        if (total > 12000) throw Error("实际总时长不能超过 300 秒");
+        while (values.length < total) {
+          values.push(0);
+          freq.push(10);
+        }
+        for (let i = 0; i < total; i += 4)
+          frames.push(
+            freq
+              .slice(i, i + 4)
+              .map(encode)
+              .concat(values.slice(i, i + 4))
+              .map(hex)
+              .join(""),
+          );
+        return { values, freq, ranges, frames };
+      }
+
+      let bindings = {},
+        saving = false;
+      const canLeave = () => !saving && (!dirty || confirm("放弃未保存的修改？"));
+      const key = () => "user-" + crypto.randomUUID();
+      const fresh = () => ({
+        step: 100,
+        start: 50,
+        end: 100,
+        mode: 1,
+        points: [0, null, null, null, 60, null, null, null, 0],
+        duration: 900,
+      });
+      function button(parent, label, click, style = "") {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.className = style;
+        b.onclick = click;
+        $(parent).append(b);
+        return b;
+      }
+      function list() {
+        $("library").replaceChildren();
+        for (const [prefix, label] of [
+          ["user-", "我的波形"],
+          ["preset-", "郊狼 · Coyote"],
+          ["ovc-", "负鼠 · OVC"],
+          ["panther-", "豹走棒 · Panther"],
+          ["game-", "游戏原版"],
+        ]) {
+          const items = { ...base, ...lib.items, [id]: wave };
+          const keys = Object.keys(items).filter(
+            (k) =>
+              k.startsWith(prefix) &&
+              (items[k].name + (items[k].en ?? "") + k + label)
+                .toLowerCase()
+                .includes($("search").value.toLowerCase()),
+          );
+          if (!keys.length) continue;
+          const h = document.createElement("h4");
+          h.textContent = label + "  " + keys.length;
+          $("library").append(h);
+          for (const k of keys) {
+            const b = button(
+              "library",
+              "",
+              () => {
+                if (k !== id && canLeave()) openWave(k, get(k));
+              },
+              id === k ? "chosen" : "",
+            );
+            const t = document.createElement("span"),
+              n = document.createElement("small");
+            t.textContent = items[k].name;
+            n.textContent =
+              base[k] && lib.items[k] ? "已改" : ((items[k].frames?.length || 0) / 10).toFixed(1) + "s";
+            b.title = t.textContent;
+            b.append(t, n);
+          }
+        }
+      }
+      function stop() {
+        playing = false;
+        $("play").textContent = "▶ 播放";
+      }
+      function openWave(k, w, edited = false) {
+        stop();
+        position = 0;
+        wave = clone(w);
+        id = k;
+        part = selected = 0;
+        historyStack = [];
+        dirty = edited;
+        bindings = clone(lib.bindings);
+        render();
+      }
+      function edit(fn) {
+        if (saving) return;
+        historyStack.push(clone({ wave, bindings, part, selected, dirty }));
+        if (historyStack.length > 30) historyStack.shift();
+        dirty = true;
+        stop();
+        position = 0;
+        fn(section());
+        render();
+      }
+      function canvas(id) {
+        const el = $(id),
+          w = el.clientWidth,
+          h = el.clientHeight,
+          d = devicePixelRatio || 1;
+        if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) {
+          el.width = Math.round(w * d);
+          el.height = Math.round(h * d);
+        }
+        const c = el.getContext("2d");
+        c.setTransform(d, 0, 0, d, 0, 0);
+        c.clearRect(0, 0, w, h);
+        return { c, w, h };
+      }
+      function curve(c, a, x, y, color, fill = false) {
+        c.beginPath();
+        c.lineWidth = 2;
+        c.strokeStyle = color;
+        a.forEach((v, i) => c.lineTo(x(i), y(v)));
+        if (a.length === 1) c.lineTo(x(1), y(a[0]));
+        c.stroke();
+        if (fill) {
+          c.lineTo(x(Math.max(1, a.length - 1)), y(0));
+          c.lineTo(x(0), y(0));
+          c.fillStyle = "#0b94851c";
+          c.fill();
+        }
+      }
+      function plot() {
+        const { c, w, h } = canvas("plot"),
+          a = section().points,
+          v = interpolate(a),
+          n = a.length;
+        const x = (i) => 32 + (i * (w - 46)) / Math.max(1, n - 1),
+          y = (t) => h - 24 - ((h - 40) * t) / 100;
+        c.font = "11px Consolas";
+        c.fillStyle = "#687b77";
+        for (let i = 0; i <= 100; i += 25) {
+          c.fillText(i, 2, y(i) + 4);
+          c.fillStyle = "#e6eeea";
+          c.fillRect(32, y(i), w - 46, 1);
+          c.fillStyle = "#687b77";
+        }
+        const jump = Math.max(1, Math.ceil((n * 46) / w));
+        for (let i = 0; i < n; i += jump) c.fillText(i + 1, x(i) - 4, h - 4);
+        curve(c, v, x, y, "#008372", true);
+        for (let i = 0; i < n; i++) {
+          if (i !== selected && n > w / 8) continue;
+          c.beginPath();
+          c.arc(x(i), y(v[i]), i === selected ? 6 : 4, 0, 2 * Math.PI);
+          c.fillStyle = a[i] == null ? "white" : "#078475";
+          c.fill();
+          c.lineWidth = 2;
+          c.strokeStyle = i === selected ? "#ea813b" : "#078475";
+          c.stroke();
+        }
+        $("pointValue").value = a[selected] ?? v[selected];
+        $("pointIndex").max = n;
+        $("pointIndex").value = selected + 1;
+        $("unlock").disabled = a[selected] === null;
+        $("readout").textContent = selected * section().step + " ms  /  " + v[selected] + "%";
+        if (section().mode === 0) $("freq").value = section().frequencies[selected];
+      }
+      function time() {
+        const { c, w, h } = canvas("timeline");
+        if (!preview) return;
+        const { values, freq, ranges } = preview,
+          x = (i) => (w * i) / (values.length - 1),
+          y = (v) => h - 6 - ((h - 18) * v) / 100;
+        for (const [i, r] of ranges.entries()) {
+          c.fillStyle = i === part ? "#eff8f5" : "#f6f7f5";
+          c.fillRect(x(r.offset), 6, x(r.count) - 1, h - 10);
+        }
+        curve(c, values, x, y, "#078475", true);
+        curve(c, freq, x, (f) => y(100 * (1 - Math.log10(f / 10) / 2)), "#e69048");
+        c.fillStyle = "#173c38";
+        c.fillRect((position / (values.length * 25)) * w, 5, 2, h - 8);
+        $("clock").textContent =
+          (position / 1000).toFixed(2) + " s / " + (values.length * 0.025).toFixed(2) + " s";
+      }
+      function redraw() {
+        plot();
+        preview = null;
+        $("issue").textContent =
+          $("actual").textContent =
+          $("duration").textContent =
+          $("clock").textContent =
+            "";
+        try {
+          preview = compile(wave);
+          const r = preview.ranges[part];
+          $("actual").textContent = "实际 " + r.count * 25 + " ms · " + r.repeat + " 个完整脉冲元";
+          $("duration").textContent =
+            preview.frames.length + " 帧 · 峰值 " + Math.max(...preview.values) + "%";
+        } catch (e) {
+          $("issue").textContent = e.message;
+        }
+        $("play").disabled = !preview;
+        $("save").disabled = !preview || saving || !dirty || !wave.name.trim();
+        $("status").textContent = saving ? "正在保存…" : dirty ? "有未保存的修改" : "已同步";
+        time();
+      }
+      function render() {
+        const s = section();
+        list();
+        $("name").value = wave.name;
+        $("english").value = wave.en || "";
+        $("meta").textContent =
+          (base[id] ? "内置 · " + id : "我的波形") + "   /   " + wave.sections.length + " 小节";
+        $("restore").hidden = !base[id];
+        $("delete").hidden = !!base[id];
+        $("undo").disabled = !historyStack.length;
+        $("tabs").replaceChildren();
+        wave.sections.forEach((_, i) =>
+          button(
+            "tabs",
+            "小节 " + (i + 1),
+            () => {
+              part = i;
+              selected = 0;
+              render();
+            },
+            i === part ? "chosen" : "",
+          ),
+        );
+        $("dropSection").disabled = wave.sections.length === 1;
+        $("appendSection").disabled = wave.sections.length === 3;
+        $("length").textContent = s.points.length + " 点";
+        $("minus").disabled = !s.points.includes(null) || s.points.length === 1;
+        for (const k of ["mode", "step", "start", "end"]) $(k).value = s[k];
+        $("target").value = s.duration;
+        $("rest").value = wave.rest;
+        $("startLabel").hidden = s.mode === 0;
+        $("endLabel").hidden = s.mode < 2;
+        $("freqLabel").hidden = s.mode !== 0;
+        $("routes").replaceChildren();
+        for (const [k, label] of Object.entries(events)) {
+          const channels = [...$("routeChannel").value];
+          const keys = channels.map((c) => k + "." + c);
+          const chosen = keys.every((key) => bindings[key] === id);
+          const existing = keys.filter((key) => bindings[key]);
+          const detail = existing
+            .map((key) => key.slice(-1) + " · " + (bindings[key] === id ? wave : get(bindings[key])).name)
+            .join(" / ");
+          const b = button(
+            "routes",
+            label + (!chosen && detail ? "   " + detail : ""),
+            () =>
+              edit(() => {
+                for (const key of keys) {
+                  if (chosen) delete bindings[key];
+                  else bindings[key] = id;
+                }
+              }),
+            chosen ? "chosen" : existing.length ? "other" : "",
+          );
+          b.title = detail || "默认波形";
+          b.setAttribute("aria-pressed", chosen);
+        }
+        $("routeNote").textContent =
+          "高亮事件使用本波形。再次点击恢复所选通道的默认逻辑。豹走棒仅使用 A 通道，通道开关与倍率由 Mod 设置。";
+        $("help").textContent = service
+          ? "按 ID 调用 /dungeon_lab_saved_pulse_message。与同机 Mod 共用波形库。"
+          : "保存后下次触发时使用。仍需在游戏中启用输出，事件强度按比例生效。";
+        $("api").hidden = !service;
+        redraw();
+      }
+      $("search").oninput = list;
+      $("routeChannel").onchange = render;
+      $("add").onclick = () => {
+        if (canLeave()) openWave(key(), { name: "新建波形", rest: 0, sections: [fresh()] }, true);
+      };
+      $("copy").onclick = () => {
+        if (!saving) openWave(key(), { ...wave, name: wave.name.slice(0, 56) + " 副本" }, true);
+      };
+      $("undo").onclick = () => {
+        if (!saving && historyStack.length) {
+          ({ wave, bindings, part, selected, dirty } = historyStack.pop());
+          render();
+        }
+      };
+      $("english").oninput = (e) => {
+        wave.en = e.target.value;
+        dirty = true;
+        redraw();
+      };
+      $("name").oninput = (e) => {
+        if (!saving) {
+          wave.name = e.target.value;
+          dirty = true;
+          list();
+          redraw();
+        }
+      };
+      $("appendSection").onclick = () =>
+        edit(() => {
+          part = wave.sections.push(fresh()) - 1;
+          selected = 0;
+        });
+      $("dropSection").onclick = () =>
+        edit(() => {
+          wave.sections.splice(part, 1);
+          part = selected = 0;
+        });
+      $("plus").onclick = () =>
+        edit((s) => {
+          selected = Math.min(selected + 1, s.points.length);
+          s.points.splice(selected, 0, null);
+          if (s.mode === 0) s.frequencies.splice(selected, 0, s.frequencies[selected - 1]);
+        });
+      $("minus").onclick = () =>
+        edit((s) => {
+          const i = s.points[selected] === null ? selected : s.points.lastIndexOf(null);
+          s.points.splice(i, 1);
+          if (s.mode === 0) s.frequencies.splice(i, 1);
+          selected = Math.min(i, s.points.length - 1);
+        });
+      $("unlock").onclick = () => edit((s) => (s.points[selected] = null));
+      $("mode").onchange = (e) =>
+        edit((s) => {
+          s.mode = +e.target.value;
+          if (!s.mode)
+            s.frequencies = s.points.map(
+              (_, i) => preview?.freq[preview.ranges[part].offset + (i * s.step) / 25] ?? s.start,
+            );
+          else delete s.frequencies;
+        });
+      for (const k of ["start", "end", "step", "target", "rest", "pointValue", "freq"])
+        $(k).onchange = (e) => {
+          if (
+            !e.target.value ||
+            !Number.isInteger(+e.target.value) ||
+            e.target.validity.rangeOverflow ||
+            e.target.validity.rangeUnderflow
+          ) {
+            render();
+            return;
+          }
+          const n = +e.target.value;
+          edit((s) => {
+            if (k === "rest") wave.rest = n;
+            else if (k === "pointValue") s.points[selected] = n;
+            else if (k === "freq") s.frequencies[selected] = n;
+            else s[k === "target" ? "duration" : k] = n;
+          });
+        };
+      for (const k of ["triangle", "ramp", "flat", "reverse"])
+        $(k).onclick = () =>
+          edit((s) => {
+            if (k === "reverse") s.points.reverse();
+            else
+              s.points = s.points.map((_, i, a) => {
+                const t = i / Math.max(1, a.length - 1);
+                return k === "flat" ? 50 : Math.round(100 * (k === "ramp" ? t : 1 - Math.abs(2 * t - 1)));
+              });
+          });
+      $("pointIndex").onchange = (e) => {
+        selected = Math.max(0, Math.min(section().points.length - 1, Math.round(+e.target.value) - 1));
+        plot();
+      };
+      const graph = $("plot");
+      function point(e) {
+        const box = graph.getBoundingClientRect(),
+          s = section();
+        return [
+          Math.max(
+            0,
+            Math.min(
+              s.points.length - 1,
+              Math.round(((e.clientX - box.left - 32) / (box.width - 46)) * (s.points.length - 1)),
+            ),
+          ),
+          Math.max(0, Math.min(100, Math.round(((box.bottom - 24 - e.clientY) / (box.height - 40)) * 100))),
+        ];
+      }
+      graph.onpointerdown = (e) => {
+        if (saving || e.button !== 0) return;
+        graph.setPointerCapture(e.pointerId);
+        drag = true;
+        const [i, v] = point(e);
+        edit((s) => {
+          selected = i;
+          s.points[i] = v;
+        });
+      };
+      graph.onpointermove = (e) => {
+        if (drag) {
+          section().points[selected] = point(e)[1];
+          redraw();
+        }
+      };
+      graph.onlostpointercapture = () => (drag = false);
+      graph.oncontextmenu = (e) => {
+        e.preventDefault();
+        edit((s) => {
+          selected = point(e)[0];
+          s.points[selected] = null;
+        });
+      };
+      function tick(t) {
+        if (!playing || !preview) return;
+        position = Math.min(position + t - last, preview.values.length * 25);
+        last = t;
+        time();
+        if (position >= preview.values.length * 25) stop();
+        else requestAnimationFrame(tick);
+      }
+      $("play").onclick = () => {
+        if (playing) return stop();
+        if (position >= preview.values.length * 25) position = 0;
+        playing = true;
+        $("play").textContent = "Ⅱ 暂停";
+        last = performance.now();
+        requestAnimationFrame(tick);
+      };
+      $("timeline").onclick = (e) => {
+        if (preview) {
+          position = (e.offsetX / $("timeline").clientWidth) * preview.values.length * 25;
+          time();
+        }
+      };
+      window.onresize = () => {
+        if (wave) redraw();
+      };
+
+      function parse(text) {
+        if (text.startsWith("Dungeonlab+pulse:")) {
+          if (text.length > 32768 || !/^Dungeonlab\+pulse:\d+,\d+,\d+=[^=]+$/.test(text))
+            throw Error("预设头部格式有误");
+          const [head, body] = text.slice(17).split("="),
+            [rest, speed] = head.split(",").map(Number);
+          const slider = (i, steps) => {
+            let value = 10;
+            for (const [from, base, slope] of steps)
+              if (i >= from) value = Math.floor(base + (i - from) * slope);
+            return value;
+          };
+          const hz = (i) =>
+            slider(integer(i, 0, 83), [
+              [0, 10, 1],
+              [40, 50, 2],
+              [55, 80, 5],
+              [59, 100, 10],
+              [69, 200, 100 / 3],
+              [75, 400, 50],
+              [79, 600, 100],
+            ]);
+          const duration = (i) =>
+            100 *
+            slider(integer(i, 0, 99), [
+              [0, 1, 1],
+              [49, 50, 2],
+              [64, 80, 5],
+              [68, 100, 10],
+              [78, 200, 100 / 3],
+              [84, 400, 50],
+              [88, 600, 100],
+              [92, 1000, 200],
+              [97, 2000, 500],
+            ]);
+          const sections = [];
+          for (const seg of body.split("+section+")) {
+            if (!/^\d+(,\d+){4}\/[^/]*$/.test(seg)) throw Error("小节格式有误");
+            const [cfg, raw] = seg.split("/"),
+              [a, b, t, mode, on] = cfg.split(",").map(Number);
+            if (on === 0) continue;
+            integer(on, 1, 1);
+            integer(mode, 1, 4);
+            const stored = [];
+            let points = raw.split(",").map((v) => {
+              if (!/^\d+(\.\d+)?-[01]$/.test(v)) throw Error("强度格式有误");
+              const n = parseFloat(v);
+              if (n > 100) throw Error("强度超过 100");
+              stored.push(n);
+              return v.endsWith("-0") ? null : n;
+            });
+            if (interpolate(points).some((n, i) => n !== Math.floor(stored[i]))) points = stored;
+            sections.push({
+              points,
+              step: 100 / speed,
+              duration: duration(t),
+              mode,
+              start: hz(a),
+              end: hz(b),
+            });
+          }
+          return { name: "导入预设", rest: integer(rest, 0, 1000) * 10, sections };
+        }
+        const data = JSON.parse(text);
+        if (data?.label && Array.isArray(data.raw)) return fromEntry(data, data.editor);
+        if (!Array.isArray(data)) {
+          if (typeof data?.name !== "string" || !data.name.trim() || data.name.length > 60)
+            throw Error("请检查波形名称");
+          return data;
+        }
+        integer(data.length, 1, 3000);
+        const points = [],
+          frequencies = [];
+        for (const row of data) {
+          if (typeof row !== "string" || !/^[a-f0-9]{16}$/i.test(row)) throw Error("需要 16 位十六进制帧");
+          const v = row.match(/../g).map((h) => parseInt(h, 16));
+          frequencies.push(...v.slice(0, 4).map(decode));
+          points.push(...v.slice(4));
+        }
+        return {
+          name: "导入帧序列",
+          rest: 0,
+          sections: [
+            {
+              points,
+              frequencies,
+              step: 25,
+              duration: data.length * 100,
+              start: frequencies[0],
+              end: frequencies.at(-1),
+              mode: 0,
+            },
+          ],
+        };
+      }
+      // Keep SDK entries portable. Project metadata is optional and never sent to a device.
+      function entry(w, raw) {
+        return { label: { cn: w.name, en: w.en?.trim() || w.name }, raw };
+      }
+      function source(w) {
+        return { sections: w.sections, rest: w.rest };
+      }
+      function fromEntry(data, metadata) {
+        if (
+          !Array.isArray(data.raw) ||
+          !data.label ||
+          ![data.label.cn, data.label.en].every(
+            (t) => typeof t === "string" && t.length > 0 && t.length <= 60,
+          )
+        )
+          throw Error("SDK 波形需要 label.cn、label.en 和 raw");
+        const editor = metadata ?? parse(JSON.stringify(data.raw));
+        return {
+          ...source(editor),
+          name: data.label.cn,
+          en: data.label.en,
+          frames: data.raw.map((v) => v.toUpperCase()),
+        };
+      }
+      function unpack(items, sources = {}) {
+        return Object.fromEntries(Object.entries(items).map(([k, v]) => [k, fromEntry(v, sources[k])]));
+      }
+      let stored;
+      function loadLibrary(data) {
+        for (const event of Object.keys(events)) {
+          if (data.bindings[event]) {
+            for (const c of ["A", "B"]) data.bindings[event + "." + c] ??= data.bindings[event];
+            delete data.bindings[event];
+          }
+        }
+        stored = data;
+        lib = { ...data, items: unpack(data.items, data.sources) };
+      }
+      let importing = false,
+        format = 0;
+      function output() {
+        const sdk = entry(wave, preview.frames);
+        $("dialogTitle").textContent = ["导出 · 官方 SDK", "导出 · 工作台项目", "导出 · 帧数组"][format];
+        $("format").textContent = ["切换为工作台项目", "切换为帧数组", "切换为官方 SDK"][format];
+        $("text").value = JSON.stringify([sdk, { ...sdk, editor: source(wave) }, sdk.raw][format], null, 2);
+      }
+      function modal(input) {
+        importing = input;
+        format = 0;
+        $("dialogTitle").textContent = input ? "导入波形" : "导出波形";
+        $("inControls").hidden = !input;
+        $("format").hidden = input;
+        $("text").readOnly = !input;
+        $("confirm").textContent = input ? "导入副本" : "下载 JSON";
+        $("text").value = $("files").value = "";
+        if (!input) {
+          if (!preview) return toast("请先修正波形");
+          output();
+        }
+        $("modal").showModal();
+      }
+      $("import").onclick = () => modal(true);
+      $("export").onclick = () => modal(false);
+      $("cancel").onclick = () => $("modal").close();
+      $("format").onclick = () => {
+        format = (format + 1) % 3;
+        output();
+      };
+      $("files").onchange = guard(async (e) => {
+        const f = e.target.files[0];
+        if (f) {
+          if (f.size > 4194304) throw Error("文件超过 4 MB");
+          $("text").value = await f.text();
+        }
+      });
+      $("confirm").onclick = guard(() => {
+        if (importing) {
+          const w = parse($("text").value.trim());
+          const frames = compile(w).frames;
+          if (w.frames && JSON.stringify(w.frames) !== JSON.stringify(frames))
+            throw Error("导入数据与编码帧不一致");
+          w.frames = frames;
+          if (!canLeave()) return;
+          openWave(key(), w, true);
+        } else {
+          const a = document.createElement("a");
+          a.download = wave.name + [".sdk", ".editor", ".frames"][format] + ".json";
+          a.href = URL.createObjectURL(new Blob([$("text").value], { type: "application/json" }));
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }
+        $("modal").close();
+      });
+      $("api").onclick = guard(async () => {
+        if (dirty) throw Error("请先保存");
+        await navigator.clipboard.writeText(JSON.stringify({ id, channel: 1, scale: 50, immediate: false }));
+        toast("已复制请求正文");
+      });
+      async function request(data) {
+        const res = await fetch(
+          "/api/waves",
+          data
+            ? {
+                method: "PUT",
+                headers: { ...header, "Content-Type": "application/json", "X-Wave-Edit": "1" },
+                body: JSON.stringify(data),
+              }
+            : { headers: header },
+        );
+        if (!res.ok)
+          throw Error(
+            {
+              409: "波形库已变更或不可读，请先导出副本再刷新",
+              422: "波形格式或数据校验失败",
+              413: "波形库超过 4 MB",
+              403: "访问被拒绝，请从原入口重新打开",
+            }[res.status] || "操作失败 " + res.status,
+          );
+        return res.json();
+      }
+      async function persist(remove = false) {
+        if (saving || (!remove && !dirty)) return;
+        const data = clone(stored);
+        data.sources ??= {};
+        data.bindings = clone(remove ? lib.bindings : bindings);
+        if (remove) {
+          delete data.items[id];
+          delete data.sources[id];
+          if (!base[id])
+            for (const k of Object.keys(data.bindings)) if (data.bindings[k] === id) delete data.bindings[k];
+        } else {
+          data.items[id] = entry(wave, compile(wave).frames);
+          data.sources[id] = source(wave);
+        }
+        saving = true;
+        document.querySelector("main").inert = true;
+        redraw();
+        try {
+          loadLibrary(await request(data));
+          const next = get(id) ? id : Object.keys(base)[0];
+          openWave(next, get(next));
+          toast("已保存 · 下次调用或事件触发时生效");
+        } finally {
+          document.querySelector("main").inert = false;
+          saving = false;
+          redraw();
+        }
+      }
+      $("save").onclick = guard(() => persist());
+      $("delete").onclick = guard(() => {
+        if (confirm("删除此波形并解除相关事件绑定？")) return persist(true);
+      });
+      $("restore").onclick = guard(() => {
+        if (confirm("立即恢复内置波形？事件绑定将保留。")) {
+          return persist(true);
+        }
+      });
+      window.onbeforeunload = (e) => {
+        if (dirty) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      };
+      window.onkeydown = (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+          e.preventDefault();
+          document.activeElement.blur();
+          if (!$("save").disabled) $("save").click();
+        }
+      };
+      async function start() {
+        const data = await request();
+        service = data.service;
+        base = unpack(data.base, data.sources);
+        loadLibrary(data.library);
+        $("host").textContent = service ? "本地服务" : "Stick Fight";
+        const first = Object.keys(lib.items)[0] || Object.keys(base)[0];
+        openWave(first, get(first));
+      }
+      start().catch((e) => {
+        $("status").textContent = e.message;
+        document.querySelector("main").inert = true;
+      });
+    </script>
+  </body>
+</html>
